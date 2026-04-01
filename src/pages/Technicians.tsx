@@ -1,0 +1,228 @@
+import { useState } from 'react'
+import { Users, Phone, Wrench, Pencil, Trash2, Eye, EyeOff, RefreshCw } from 'lucide-react'
+import { useTechnicians, useAddTechnician, useUpdateTechnician, useDeleteTechnician } from '@/hooks/useTechnicians'
+import { useServices } from '@/hooks/useServices'
+import { AppShell } from '@/components/layout/AppShell'
+import { PageHeader } from '@/components/layout/PageHeader'
+import { Modal } from '@/components/ui/Modal'
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
+import { EmptyState } from '@/components/ui/EmptyState'
+
+const generatePassword = () => {
+  const chars = 'ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789'
+  return Array.from({ length: 10 }, () => chars[Math.floor(Math.random() * chars.length)]).join('')
+}
+
+const Technicians = () => {
+  const { data: technicians = [], isLoading } = useTechnicians()
+  const { data: services = [] } = useServices()
+  const addTechnician = useAddTechnician()
+  const updateTechnician = useUpdateTechnician()
+  const deleteTechnician = useDeleteTechnician()
+
+  const [addOpen, setAddOpen] = useState(false)
+  const [editTech, setEditTech] = useState<{ id: string; name: string; phone?: string } | null>(null)
+  const [deleteId, setDeleteId] = useState<string | null>(null)
+  const [showPw, setShowPw] = useState(false)
+  const [error, setError] = useState('')
+
+  // Add form state
+  const [form, setForm] = useState({ name: '', phone: '', username: '', password: generatePassword() })
+
+  const techStats = (techId: string) => {
+    const techServices = services.filter(s => s.technician_id === techId)
+    return {
+      pending: techServices.filter(s => s.status === 'Pending').length,
+      done: techServices.filter(s => s.status === 'Completed').length,
+    }
+  }
+
+  const handleAdd = async () => {
+    setError('')
+    if (!form.name.trim() || !form.username.trim() || !form.password.trim()) {
+      setError('Name, username and password are required')
+      return
+    }
+    try {
+      await addTechnician.mutateAsync(form)
+      setAddOpen(false)
+      setForm({ name: '', phone: '', username: '', password: generatePassword() })
+    } catch (e: any) {
+      setError(e.message ?? 'Failed to create technician account')
+    }
+  }
+
+  const handleUpdate = async () => {
+    if (!editTech) return
+    await updateTechnician.mutateAsync(editTech)
+    setEditTech(null)
+  }
+
+  const inputClass = "w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
+  const labelClass = "block text-xs font-medium text-slate-500 mb-1"
+
+  return (
+    <AppShell>
+      <PageHeader
+        title="Technicians"
+        subtitle={`${technicians.length} total`}
+        backTo="/more"
+        right={
+          <button
+            onClick={() => setAddOpen(true)}
+            className="flex items-center gap-1.5 bg-teal-600 text-white text-sm font-medium px-3.5 py-2 rounded-full"
+          >
+            + Add
+          </button>
+        }
+      />
+
+      <div className="px-4 md:px-6 pt-3 pb-8">
+        {isLoading ? (
+          <div className="space-y-3 animate-pulse">
+            {[1,2].map(i => <div key={i} className="bg-white rounded-xl h-20" />)}
+          </div>
+        ) : technicians.length === 0 ? (
+          <EmptyState icon={Users} title="No technicians yet" description="Add your first technician to start assigning services" />
+        ) : (
+          <div className="space-y-2">
+            {technicians.map(tech => {
+              const stats = techStats(tech.id)
+              return (
+                <div key={tech.id} className="bg-white rounded-xl p-4 border border-slate-100">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-full bg-teal-100 flex items-center justify-center shrink-0">
+                      <span className="text-teal-700 font-bold text-sm">{tech.name.charAt(0)}</span>
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="font-semibold text-slate-900 text-sm">{tech.name}</p>
+                      <div className="flex items-center gap-1 mt-0.5">
+                        <Phone size={11} className="text-slate-400" />
+                        <p className="text-xs text-slate-400">{tech.phone ?? tech.email}</p>
+                      </div>
+                      <div className="flex items-center gap-1 mt-0.5">
+                        <Wrench size={11} className="text-slate-400" />
+                        <p className="text-xs text-slate-400">{stats.pending} pending · {stats.done} done</p>
+                      </div>
+                    </div>
+                    <div className="flex gap-1.5">
+                      <button
+                        onClick={() => setEditTech({ id: tech.id, name: tech.name, phone: tech.phone })}
+                        className="p-2 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-teal-600"
+                      >
+                        <Pencil size={15} />
+                      </button>
+                      <button
+                        onClick={() => setDeleteId(tech.id)}
+                        className="p-2 rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-500"
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Add Technician Modal */}
+      <Modal isOpen={addOpen} title="Add Technician" onClose={() => { setAddOpen(false); setError('') }}>
+        <div className="space-y-3">
+          <div>
+            <label className={labelClass}>Full Name *</label>
+            <input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder="e.g. Kulwa Hassan" className={inputClass} />
+          </div>
+          <div>
+            <label className={labelClass}>Phone</label>
+            <input value={form.phone} onChange={e => setForm(f => ({ ...f, phone: e.target.value }))} placeholder="+255 712 345 678" className={inputClass} />
+          </div>
+          <div>
+            <label className={labelClass}>Username *</label>
+            <div className="relative">
+              <input
+                value={form.username}
+                onChange={e => setForm(f => ({ ...f, username: e.target.value }))}
+                placeholder="e.g. kulwa"
+                className={inputClass}
+              />
+              {form.username && !form.username.includes('@') && (
+                <p className="text-xs text-slate-400 mt-1">Will login as: {form.username}@fairdeal.tech</p>
+              )}
+            </div>
+          </div>
+          <div>
+            <label className={labelClass}>Password *</label>
+            <div className="flex gap-2">
+              <div className="relative flex-1">
+                <input
+                  type={showPw ? 'text' : 'password'}
+                  value={form.password}
+                  onChange={e => setForm(f => ({ ...f, password: e.target.value }))}
+                  className={inputClass}
+                />
+                <button type="button" onClick={() => setShowPw(v => !v)} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400">
+                  {showPw ? <EyeOff size={15} /> : <Eye size={15} />}
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => setForm(f => ({ ...f, password: generatePassword() }))}
+                className="p-2.5 rounded-xl border border-slate-200 text-slate-500 hover:bg-slate-50"
+                title="Generate password"
+              >
+                <RefreshCw size={15} />
+              </button>
+            </div>
+          </div>
+
+          {error && <p className="text-xs text-red-500 bg-red-50 px-3 py-2 rounded-lg">{error}</p>}
+
+          <button
+            onClick={handleAdd}
+            disabled={addTechnician.isPending}
+            className="w-full bg-teal-600 text-white font-semibold py-3 rounded-xl text-sm disabled:opacity-60"
+          >
+            {addTechnician.isPending ? 'Creating account...' : 'Add Technician'}
+          </button>
+        </div>
+      </Modal>
+
+      {/* Edit Modal */}
+      <Modal isOpen={!!editTech} title="Edit Technician" onClose={() => setEditTech(null)}>
+        {editTech && (
+          <div className="space-y-3">
+            <div>
+              <label className={labelClass}>Name</label>
+              <input value={editTech.name} onChange={e => setEditTech(t => t ? { ...t, name: e.target.value } : t)} className={inputClass} />
+            </div>
+            <div>
+              <label className={labelClass}>Phone</label>
+              <input value={editTech.phone ?? ''} onChange={e => setEditTech(t => t ? { ...t, phone: e.target.value } : t)} className={inputClass} />
+            </div>
+            <button
+              onClick={handleUpdate}
+              disabled={updateTechnician.isPending}
+              className="w-full bg-teal-600 text-white font-semibold py-3 rounded-xl text-sm disabled:opacity-60"
+            >
+              {updateTechnician.isPending ? 'Saving...' : 'Save Changes'}
+            </button>
+          </div>
+        )}
+      </Modal>
+
+      <ConfirmDialog
+        isOpen={!!deleteId}
+        title="Remove Technician"
+        message="This will remove the technician from the system. Their assigned services will become unassigned."
+        confirmLabel="Remove"
+        destructive
+        onConfirm={() => { if (deleteId) deleteTechnician.mutate(deleteId); setDeleteId(null) }}
+        onCancel={() => setDeleteId(null)}
+      />
+    </AppShell>
+  )
+}
+
+export default Technicians
