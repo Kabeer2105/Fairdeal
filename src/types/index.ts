@@ -57,6 +57,8 @@ export interface Customer {
   tin_number?: string
   nida_card_url?: string
   passport_copy_url?: string
+  latitude?: number
+  longitude?: number
   installation_date?: string
   ro_model?: string
   ro_serial_number?: string
@@ -122,11 +124,21 @@ export interface Service {
   completed_date?: string
   status: ServiceStatus
   notes?: string
+  batch_id?: string
+  stop_order?: number
   created_by?: string
   created_at: string
   // joined
-  customer?: Pick<Customer, 'id' | 'name' | 'area' | 'phone'>
+  customer?: Pick<Customer, 'id' | 'name' | 'area' | 'phone' | 'address'>
   technician?: Pick<Technician, 'id' | 'name'>
+}
+
+export interface ServiceRound {
+  id: string
+  round_date: string
+  status: 'Active' | 'Completed'
+  generated_at: string
+  created_by?: string
 }
 
 export interface Complaint {

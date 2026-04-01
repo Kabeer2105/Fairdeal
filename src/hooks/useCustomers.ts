@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
+import { geocodeAddress } from '@/lib/geocode'
 import type { Customer, CustomerFormData } from '@/types'
 
 const QUERY_KEY = 'customers'
@@ -52,7 +53,20 @@ export const useAddCustomer = () => {
         .select()
         .single()
       if (error) throw error
-      return result as Customer
+      const customer = result as Customer
+      // Silently geocode in background — don't block the form
+      if (data.address && data.area) {
+        geocodeAddress(data.address, data.area).then(coords => {
+          if (coords) {
+            supabase
+              .from('customers')
+              .update({ latitude: coords.lat, longitude: coords.lng })
+              .eq('id', customer.id)
+              .then(() => qc.invalidateQueries({ queryKey: [QUERY_KEY] }))
+          }
+        })
+      }
+      return customer
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: [QUERY_KEY] }),
   })
@@ -67,6 +81,18 @@ export const useUpdateCustomer = () => {
         .update(data)
         .eq('id', id)
       if (error) throw error
+      // Re-geocode if address or area changed
+      if (data.address && data.area) {
+        geocodeAddress(data.address, data.area).then(coords => {
+          if (coords) {
+            supabase
+              .from('customers')
+              .update({ latitude: coords.lat, longitude: coords.lng })
+              .eq('id', id)
+              .then(() => qc.invalidateQueries({ queryKey: [QUERY_KEY] }))
+          }
+        })
+      }
     },
     onSuccess: (_v, { id }) => {
       qc.invalidateQueries({ queryKey: [QUERY_KEY] })

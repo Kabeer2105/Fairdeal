@@ -1,16 +1,18 @@
-import { LogOut, AlertTriangle, Download, CheckCircle2, Search, UserPlus, CreditCard, Wrench, MessageSquare } from 'lucide-react'
+import { useState } from 'react'
+import { LogOut, AlertTriangle, Download, CheckCircle2, Search, UserPlus, CreditCard, Wrench, MessageSquare, MapPin } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '@/context/AuthContext'
 import { AppShell } from '@/components/layout/AppShell'
 import { useCustomers } from '@/hooks/useCustomers'
-import { useServices } from '@/hooks/useServices'
+import { useServices, useTodaySchedule } from '@/hooks/useServices'
 import { useComplaints } from '@/hooks/useComplaints'
 import { useInventory } from '@/hooks/useInventory'
 import { useMonthlyPayments } from '@/hooks/usePayments'
 import { useTechnicians } from '@/hooks/useTechnicians'
 import { usePWAInstall } from '@/hooks/usePWAInstall'
-import { currentMonthYear, formatTSh, formatDate } from '@/lib/formatters'
-
+import { useCompleteService } from '@/hooks/useServices'
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
+import { currentMonthYear, formatTSh } from '@/lib/formatters'
 
 const today = new Date().toISOString().split('T')[0]
 const weekEnd = (() => {
@@ -25,18 +27,17 @@ const TechHome = () => {
   const { profile, signOut } = useAuth()
   const { data: technicians = [] } = useTechnicians()
   const myTech = technicians.find(t => t.profile_id === profile?.id)
-  const { data: services = [], isLoading } = useServices(myTech?.id)
 
-  const pending   = services.filter(s => s.status === 'Pending')
-  const todayJobs = pending.filter(s => s.scheduled_date === today)
-  const upcoming  = pending.filter(s => s.scheduled_date > today && s.scheduled_date <= weekEnd)
-  const overdue   = pending.filter(s => s.scheduled_date < today)
+  const { data: todayStops = [], isLoading } = useTodaySchedule(myTech?.id)
+  const { data: allServices = [] } = useServices(myTech?.id)
+  const completeService = useCompleteService()
+  const [confirmId, setConfirmId] = useState<string | null>(null)
 
-  const sections = [
-    { label: 'Today',    items: todayJobs, color: 'text-teal-600',  bg: 'bg-teal-50'  },
-    { label: 'Overdue',  items: overdue,   color: 'text-red-600',   bg: 'bg-red-50'   },
-    { label: 'This Week',items: upcoming,  color: 'text-amber-600', bg: 'bg-amber-50' },
-  ]
+  const pending = allServices.filter(s => s.status === 'Pending')
+  const upcomingCount = pending.filter(s => s.scheduled_date > today && s.scheduled_date <= weekEnd).length
+  const overdueCount  = pending.filter(s => s.scheduled_date < today && !s.batch_id).length
+  const doneTodayCount = todayStops.filter(s => s.status === 'Completed').length
+  const pendingTodayCount = todayStops.filter(s => s.status === 'Pending').length
 
   return (
     <AppShell>
@@ -48,95 +49,140 @@ const TechHome = () => {
         </div>
         <button
           onClick={signOut}
-          className="flex items-center gap-1.5 text-sm text-slate-500 hover:text-red-500 transition-colors px-3 py-1.5 rounded-lg hover:bg-red-50"
+          className="p-2 rounded-lg text-slate-500 hover:text-red-500 hover:bg-red-50"
         >
           <LogOut size={16} />
         </button>
       </header>
 
-      <div className="px-4 md:px-6 pt-5 pb-4 space-y-4">
-        {/* Desktop title */}
-        <div className="hidden md:block">
-          <h2 className="text-xl font-bold text-slate-900">My Dashboard</h2>
-          <p className="text-sm text-slate-500 mt-0.5">Welcome, {profile?.full_name}</p>
-        </div>
-
-        {/* Mobile welcome */}
-        <div className="md:hidden bg-teal-600 rounded-2xl p-4 text-white">
+      <div className="px-4 md:px-6 pt-5 pb-8 space-y-4">
+        {/* Welcome banner */}
+        <div className="bg-teal-600 rounded-2xl p-4 text-white">
           <p className="text-sm opacity-80">Welcome back</p>
           <p className="text-lg font-semibold mt-0.5">{profile?.full_name ?? ''}</p>
           <div className="flex gap-3 mt-3">
             <div className="bg-teal-500 rounded-xl px-3 py-2 text-center">
-              <p className="text-xl font-bold">{todayJobs.length}</p>
-              <p className="text-[10px] opacity-80">Today</p>
+              <p className="text-xl font-bold">{pendingTodayCount}</p>
+              <p className="text-[10px] opacity-80">Remaining</p>
             </div>
             <div className="bg-teal-500 rounded-xl px-3 py-2 text-center">
-              <p className="text-xl font-bold">{overdue.length}</p>
-              <p className="text-[10px] opacity-80">Overdue</p>
+              <p className="text-xl font-bold">{doneTodayCount}</p>
+              <p className="text-[10px] opacity-80">Done Today</p>
             </div>
             <div className="bg-teal-500 rounded-xl px-3 py-2 text-center">
-              <p className="text-xl font-bold">{upcoming.length}</p>
+              <p className="text-xl font-bold">{upcomingCount}</p>
               <p className="text-[10px] opacity-80">This Week</p>
             </div>
           </div>
         </div>
 
-        {/* Service sections */}
-        {isLoading ? (
-          <div className="space-y-2 animate-pulse">
-            {[1, 2, 3].map(i => <div key={i} className="bg-white rounded-xl h-20" />)}
+        {/* Progress bar */}
+        {todayStops.length > 0 && (
+          <div className="bg-white rounded-2xl p-4">
+            <div className="flex items-center justify-between mb-2">
+              <p className="text-sm font-semibold text-slate-700">Today's Progress</p>
+              <p className="text-sm font-bold text-teal-600">{doneTodayCount}/{todayStops.length}</p>
+            </div>
+            <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
+              <div
+                className="h-full bg-teal-500 rounded-full transition-all"
+                style={{ width: `${(doneTodayCount / todayStops.length) * 100}%` }}
+              />
+            </div>
           </div>
-        ) : (
-          sections.map(({ label, items, color, bg }) =>
-            items.length === 0 ? null : (
-              <div key={label}>
-                <p className={`text-xs font-semibold uppercase tracking-wide mb-2 ${color}`}>
-                  {label} · {items.length}
-                </p>
-                <div className="space-y-2">
-                  {items.map(s => (
-                    <button
-                      key={s.id}
-                      onClick={() => navigate('/services')}
-                      className={`w-full text-left bg-white rounded-xl p-4 border border-slate-100 hover:border-teal-200 transition-colors`}
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex-1 min-w-0">
-                          <p className="font-semibold text-slate-900 text-sm truncate">
-                            {s.customer?.name ?? 'Unknown'}
-                          </p>
-                          <p className="text-xs text-slate-400 mt-0.5">{s.customer?.area}</p>
-                          <p className="text-xs text-slate-600 mt-1">
-                            {s.service_type} · {formatDate(s.scheduled_date)}
-                          </p>
-                          {s.tasks.length > 0 && (
-                            <p className="text-xs text-slate-400 mt-0.5 truncate">
-                              Tasks: {s.tasks.join(', ')}
-                            </p>
-                          )}
-                        </div>
-                        <span className={`text-xs px-2 py-0.5 rounded-full font-medium shrink-0 ${bg} ${color}`}>
-                          {label}
-                        </span>
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )
-          )
         )}
 
-        {!isLoading && pending.length === 0 && (
-          <div className="flex flex-col items-center py-12 gap-3">
+        {/* Today's stops */}
+        {isLoading ? (
+          <div className="space-y-2 animate-pulse">
+            {[1,2,3].map(i => <div key={i} className="bg-white rounded-xl h-20" />)}
+          </div>
+        ) : todayStops.length === 0 ? (
+          <div className="flex flex-col items-center py-10 gap-3">
             <div className="w-14 h-14 rounded-full bg-teal-100 flex items-center justify-center">
               <CheckCircle2 size={28} className="text-teal-600" />
             </div>
-            <p className="text-sm font-semibold text-slate-700">All caught up!</p>
-            <p className="text-xs text-slate-400">No pending services assigned to you.</p>
+            <p className="text-sm font-semibold text-slate-700">No stops today</p>
+            <p className="text-xs text-slate-400">
+              {upcomingCount > 0 ? `${upcomingCount} scheduled later this week` : 'All caught up!'}
+            </p>
+            {upcomingCount > 0 && (
+              <button onClick={() => navigate('/services')} className="text-xs text-teal-600 font-medium">
+                View full schedule →
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className="space-y-2">
+            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">
+              Today · {todayStops[0]?.customer?.area}
+            </p>
+            {todayStops.map((s, idx) => (
+              <div
+                key={s.id}
+                className={`bg-white rounded-xl p-4 border ${s.status === 'Completed' ? 'border-teal-100 opacity-60' : 'border-slate-100'}`}
+              >
+                <div className="flex items-start gap-3">
+                  <div className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 text-xs font-bold ${
+                    s.status === 'Completed' ? 'bg-teal-100 text-teal-600' : 'bg-slate-100 text-slate-600'
+                  }`}>
+                    {s.status === 'Completed' ? '✓' : idx + 1}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-semibold text-slate-900 text-sm">{s.customer?.name ?? 'Unknown'}</p>
+                    {s.customer?.address && (
+                      <p className="text-xs text-slate-500 mt-0.5 flex items-center gap-1">
+                        <MapPin size={10} className="shrink-0" />{s.customer.address}
+                      </p>
+                    )}
+                    <p className="text-xs text-slate-400 mt-0.5">{s.customer?.phone}</p>
+                  </div>
+                  {s.status === 'Completed' ? (
+                    <span className="text-xs bg-teal-100 text-teal-700 px-2 py-0.5 rounded-full font-medium shrink-0">Done</span>
+                  ) : (
+                    <button
+                      onClick={() => setConfirmId(s.id)}
+                      className="shrink-0 px-3 py-1.5 bg-teal-600 text-white text-xs font-semibold rounded-xl"
+                    >
+                      Done
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+            <button
+              onClick={() => navigate('/services')}
+              className="w-full text-center text-xs text-teal-600 font-medium py-2"
+            >
+              View full schedule →
+            </button>
           </div>
         )}
+
+        {overdueCount > 0 && (
+          <button
+            onClick={() => navigate('/services')}
+            className="w-full flex items-center gap-3 bg-red-50 border border-red-200 rounded-xl px-4 py-3 text-left"
+          >
+            <AlertTriangle size={15} className="text-red-500 shrink-0" />
+            <p className="text-sm text-red-700 flex-1">
+              <span className="font-semibold">{overdueCount} overdue</span> manual service{overdueCount > 1 ? 's' : ''}
+            </p>
+          </button>
+        )}
       </div>
+
+      <ConfirmDialog
+        isOpen={!!confirmId}
+        title="Mark as Done"
+        message="Mark this service as completed?"
+        confirmLabel="Done"
+        onConfirm={() => {
+          if (confirmId) completeService.mutate({ id: confirmId })
+          setConfirmId(null)
+        }}
+        onCancel={() => setConfirmId(null)}
+      />
     </AppShell>
   )
 }

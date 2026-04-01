@@ -10,12 +10,32 @@ export const useServices = (technicianId?: string) => {
     queryFn: async () => {
       let query = supabase
         .from('services')
-        .select('*, customer:customers(id, name, area, phone), technician:technicians(id, name)')
+        .select('*, customer:customers(id, name, area, phone, address), technician:technicians(id, name)')
         .order('scheduled_date', { ascending: true })
+        .order('stop_order', { ascending: true })
 
       if (technicianId) query = query.eq('technician_id', technicianId)
 
       const { data, error } = await query
+      if (error) throw error
+      return data as Service[]
+    },
+  })
+}
+
+export const useTodaySchedule = (technicianId?: string) => {
+  const today = new Date().toISOString().split('T')[0]
+  return useQuery({
+    queryKey: [QUERY_KEY, 'today', technicianId],
+    enabled: !!technicianId,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('services')
+        .select('*, customer:customers(id, name, area, phone, address), technician:technicians(id, name)')
+        .eq('technician_id', technicianId!)
+        .eq('scheduled_date', today)
+        .not('batch_id', 'is', null)
+        .order('stop_order', { ascending: true })
       if (error) throw error
       return data as Service[]
     },
