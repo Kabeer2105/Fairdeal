@@ -11,13 +11,27 @@ export const useMonthlyPayments = (monthYear: string) => {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('payments')
-        .select('*, customer:customers(id, name, phone, whatsapp_number, monthly_rent, area, status)')
+        .select('*, customer:customers(id, name, phone, whatsapp_number, monthly_rent, area, status, deleted_at)')
         .eq('month_year', monthYear)
         .order('created_at', { ascending: false })
       if (error) throw error
-      return data as Payment[]
+      // Exclude payments for soft-deleted customers
+      return (data as Payment[]).filter(p => !p.customer?.deleted_at)
     },
     enabled: !!monthYear,
+  })
+}
+
+// Total revenue (Paid + Partial amounts) for a given year — for dashboard
+// Uses a Postgres RPC to avoid PostgREST's 1000-row default fetch cap.
+export const useYearlyRevenue = (year: number) => {
+  return useQuery({
+    queryKey: [QUERY_KEY, 'year', year],
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('yearly_revenue', { p_year: year })
+      if (error) throw error
+      return (data as number) ?? 0
+    },
   })
 }
 
