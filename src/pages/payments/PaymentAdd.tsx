@@ -14,7 +14,7 @@ const PaymentAdd = () => {
   const { data: customers = [] } = useCustomers()
   const addPayment = useAddPayment()
 
-  const { register, handleSubmit, watch, formState: { isSubmitting } } = useForm<PaymentFormData>({
+  const { register, handleSubmit, watch, formState: { isSubmitting, errors } } = useForm<PaymentFormData>({
     defaultValues: {
       customer_id: searchParams.get('customer') ?? '',
       month_year: currentMonthYear(),
@@ -85,7 +85,20 @@ const PaymentAdd = () => {
 
           <div>
             <label className={labelClass}>Month</label>
-            <input {...register('month_year')} type="month" className={inputClass} />
+            <input
+              {...register('month_year', {
+                validate: v =>
+                  !selectedCustomer?.installation_date ||
+                  v >= selectedCustomer.installation_date.slice(0, 7) ||
+                  `Cannot record payment before installation (${selectedCustomer.installation_date.slice(0, 7)})`
+              })}
+              type="month"
+              min={selectedCustomer?.installation_date?.slice(0, 7)}
+              className={inputClass}
+            />
+            {errors.month_year && (
+              <p className="text-xs text-red-500 mt-1">{errors.month_year.message}</p>
+            )}
           </div>
         </div>
 
