@@ -29,9 +29,21 @@ const PaymentList = () => {
   const activeCustomers = allCustomers.filter(c => c.status === 'Active')
   const paymentMap = new Map(payments.map(p => [p.customer_id, p]))
 
-  const unpaidCustomers = activeCustomers.filter(c => { const p = paymentMap.get(c.id); return !p || p.status === 'Unpaid' })
-  const partialPayments = payments.filter(p => p.status === 'Partial')
-  const paidPayments    = payments.filter(p => p.status === 'Paid')
+  // Only show a customer in a month if they were installed on or before that month
+  const installedByMonth = (installDate?: string) =>
+    !installDate || installDate.slice(0, 7) <= monthYear
+
+  const unpaidCustomers = activeCustomers.filter(c => {
+    if (!installedByMonth(c.installation_date)) return false
+    const p = paymentMap.get(c.id)
+    return !p || p.status === 'Unpaid'
+  })
+  const partialPayments = payments.filter(p =>
+    p.status === 'Partial' && installedByMonth(p.customer?.installation_date)
+  )
+  const paidPayments = payments.filter(p =>
+    p.status === 'Paid' && installedByMonth(p.customer?.installation_date)
+  )
 
   const handleMarkPaid = async (customer: Customer, method: 'Cash' | 'Mobile Money' = 'Cash') => {
     setPayingId(customer.id)
@@ -62,7 +74,7 @@ const PaymentList = () => {
   const getWANumber = (c: Customer) => c.whatsapp_number || c.phone
 
   const sendAllReminders = () => {
-    unpaidCustomers.forEach(c => sendPaymentReminder(getWANumber(c), c.name, c.monthly_rent ?? 0))
+    unpaidCustomers.forEach(c => sendPaymentReminder(getWANumber(c), c.name, c.monthly_rent ?? 0, c.ro_serial_number))
   }
 
   const thankAllPaid = () => {
@@ -156,7 +168,7 @@ const PaymentList = () => {
                       <p className="font-medium text-slate-900 text-sm truncate">{customer.name}</p>
                       <p className="text-xs text-slate-400">{customer.area} · {formatTSh(customer.monthly_rent ?? 0)}/mo</p>
                     </div>
-                    <button onClick={() => sendPaymentReminder(getWANumber(customer), customer.name, customer.monthly_rent ?? 0)} className="p-2 rounded-lg text-green-500 hover:bg-green-50">
+                    <button onClick={() => sendPaymentReminder(getWANumber(customer), customer.name, customer.monthly_rent ?? 0, customer.ro_serial_number)} className="p-2 rounded-lg text-green-500 hover:bg-green-50">
                       <MessageCircle size={16} />
                     </button>
                   </div>

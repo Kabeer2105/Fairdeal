@@ -7,7 +7,7 @@ import { AppShell } from '@/components/layout/AppShell'
 import { PageHeader } from '@/components/layout/PageHeader'
 
 const AccountSettings = () => {
-  const { profile } = useAuth()
+  const { profile, isAdmin } = useAuth()
 
   const [nameSuccess, setNameSuccess] = useState(false)
   const [nameError, setNameError]     = useState('')
@@ -86,7 +86,9 @@ const AccountSettings = () => {
           </form>
         </div>
 
-        {/* Change Password */}
+        {/* Change Password — admins only. Technician passwords are set by admin
+            and cannot be changed by the technician themselves. */}
+        {isAdmin && (
         <div className="bg-white rounded-2xl p-4 space-y-3">
           <div className="flex items-center gap-2 mb-1">
             <Lock size={15} className="text-teal-600" />
@@ -139,6 +141,7 @@ const AccountSettings = () => {
             </button>
           </form>
         </div>
+        )}
 
       </div>
     </AppShell>

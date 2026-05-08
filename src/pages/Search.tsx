@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { SearchIcon, User, Wrench, AlertCircle } from 'lucide-react'
+import { SearchIcon, User, Wrench, AlertCircle, HardHat } from 'lucide-react'
 import { useSearch } from '@/hooks/useSearch'
 import { AppShell } from '@/components/layout/AppShell'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -24,7 +24,7 @@ const Search = () => {
             autoFocus
             value={query}
             onChange={e => setQuery(e.target.value)}
-            placeholder="Search customers, services, complaints..."
+            placeholder="Search customers, technicians, services..."
             className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 bg-white"
           />
         </div>
@@ -35,6 +35,26 @@ const Search = () => {
 
         {query && total === 0 && (
           <p className="text-sm text-slate-400 text-center py-8">No results for "{query}"</p>
+        )}
+
+        {/* Technicians */}
+        {(results.technicians?.length ?? 0) > 0 && (
+          <div>
+            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2 flex items-center gap-1.5">
+              <HardHat size={12} /> Technicians ({results.technicians!.length})
+            </p>
+            <div className="space-y-1.5">
+              {results.technicians!.map(t => (
+                <button
+                  key={t.id}
+                  onClick={() => navigate(`/technicians/${t.id}`)}
+                  className="w-full bg-white rounded-xl p-3.5 border border-slate-100 text-left hover:border-teal-200 transition-colors"
+                >
+                  <p className="text-sm font-semibold text-slate-900 truncate">{t.name}</p>
+                </button>
+              ))}
+            </div>
+          </div>
         )}
 
         {/* Customers */}

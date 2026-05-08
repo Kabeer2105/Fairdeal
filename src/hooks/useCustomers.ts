@@ -43,10 +43,12 @@ export const useCustomer = (id: string) => {
 
 // ─── Mutations ────────────────────────────────────────────────────────────────
 
+// Returns the new customer plus a `geocoded` flag — the form can use this to
+// decide whether to open the manual map-pin picker.
 export const useAddCustomer = () => {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async (data: CustomerFormData) => {
+    mutationFn: async (data: CustomerFormData): Promise<{ customer: Customer; geocoded: boolean }> => {
       const { data: result, error } = await supabase
         .from('customers')
         .insert(data)
@@ -54,21 +56,45 @@ export const useAddCustomer = () => {
         .single()
       if (error) throw error
       const customer = result as Customer
-      // Silently geocode in background — don't block the form
+
+      let geocoded = false
       if (data.address && data.area) {
-        geocodeAddress(data.address, data.area).then(coords => {
+        try {
+          const coords = await geocodeAddress(data.address, data.area)
           if (coords) {
-            supabase
+            await supabase
               .from('customers')
               .update({ latitude: coords.lat, longitude: coords.lng })
               .eq('id', customer.id)
-              .then(() => qc.invalidateQueries({ queryKey: [QUERY_KEY] }))
+            customer.latitude = coords.lat
+            customer.longitude = coords.lng
+            geocoded = true
           }
-        })
+        } catch {
+          /* swallow — fall through and let the form open the map picker */
+        }
       }
-      return customer
+      return { customer, geocoded }
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: [QUERY_KEY] }),
+  })
+}
+
+// Update just lat/lng — used by the map-pin picker.
+export const useUpdateCustomerLocation = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ id, lat, lng }: { id: string; lat: number; lng: number }) => {
+      const { error } = await supabase
+        .from('customers')
+        .update({ latitude: lat, longitude: lng })
+        .eq('id', id)
+      if (error) throw error
+    },
+    onSuccess: (_v, { id }) => {
+      qc.invalidateQueries({ queryKey: [QUERY_KEY] })
+      qc.invalidateQueries({ queryKey: [QUERY_KEY, id] })
+    },
   })
 }
 

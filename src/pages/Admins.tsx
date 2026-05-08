@@ -22,18 +22,22 @@ const Admins = () => {
   const [editAdmin, setEditAdmin] = useState<{ id: string; full_name: string } | null>(null)
   const [showPw, setShowPw]     = useState(false)
   const [error, setError]       = useState('')
-  const [form, setForm]         = useState({ name: '', username: '', password: generatePassword() })
+  const [form, setForm]         = useState({ name: '', email: '', password: generatePassword() })
 
   const handleAdd = async () => {
     setError('')
-    if (!form.name.trim() || !form.username.trim() || !form.password.trim()) {
-      setError('Name, username and password are required')
+    if (!form.name.trim() || !form.email.trim() || !form.password.trim()) {
+      setError('Name, email and password are required')
+      return
+    }
+    if (!form.email.includes('@')) {
+      setError('Please enter a valid email address')
       return
     }
     try {
       await addAdmin.mutateAsync(form)
       setAddOpen(false)
-      setForm({ name: '', username: '', password: generatePassword() })
+      setForm({ name: '', email: '', password: generatePassword() })
     } catch (e: any) {
       setError(e.message ?? 'Failed to create admin account')
     }
@@ -109,18 +113,15 @@ const Admins = () => {
             />
           </div>
           <div>
-            <label className={labelClass}>Username *</label>
-            <div className="relative">
-              <input
-                value={form.username}
-                onChange={e => setForm(f => ({ ...f, username: e.target.value }))}
-                placeholder="e.g. ahmed"
-                className={inputClass}
-              />
-              {form.username && !form.username.includes('@') && (
-                <p className="text-xs text-slate-400 mt-1">Will login as: {form.username}@fairdeal.tech</p>
-              )}
-            </div>
+            <label className={labelClass}>Email Address *</label>
+            <input
+              value={form.email}
+              onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
+              placeholder="e.g. ahmed@gmail.com"
+              type="email"
+              className={inputClass}
+            />
+            <p className="text-xs text-slate-400 mt-1">They will sign in with this email</p>
           </div>
           <div>
             <label className={labelClass}>Password *</label>

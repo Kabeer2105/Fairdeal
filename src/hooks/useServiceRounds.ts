@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
-import { generateRound, getRoundStartForQuarter, currentQuarterStart, currentQuarterEnd } from '@/lib/serviceScheduler'
+import { generateRound, getUpcomingRoundDates, currentQuarterStart, currentQuarterEnd } from '@/lib/serviceScheduler'
 import type { ServiceRound, Customer, Technician } from '@/types'
 
 const QUERY_KEY = 'service_rounds'
@@ -28,6 +28,39 @@ export const useCurrentRound = () =>
 
 // ─── Auto-generate round if not yet created ───────────────────────────────────
 
+async function getStopsPerDay(): Promise<number> {
+  const { data } = await supabase
+    .from('app_settings')
+    .select('value')
+    .eq('key', 'stops_per_day')
+    .maybeSingle()
+  const v = data?.value
+  return typeof v === 'number' ? v : 10
+}
+
+async function doGenerateRound(
+  customers: Customer[],
+  technicians: Technician[],
+  roundDate: string,
+  stopsPerDay: number,
+): Promise<string> {
+  const { data: round, error: rErr } = await supabase
+    .from('service_rounds')
+    .insert({ round_date: roundDate, status: 'Active' })
+    .select()
+    .single()
+  if (rErr) throw rErr
+
+  const services = generateRound(round.id, customers, technicians, roundDate, stopsPerDay)
+  if (services.length > 0) {
+    const { error: sErr } = await supabase.from('services').insert(services)
+    if (sErr) throw sErr
+  }
+
+  return round.id as string
+}
+
+// Generate all upcoming rounds that don't exist yet (current + next 3 quarters)
 export const useGenerateRound = () => {
   const qc = useQueryClient()
   return useMutation({
@@ -38,37 +71,68 @@ export const useGenerateRound = () => {
       customers: Customer[]
       technicians: Technician[]
     }) => {
-      const roundDate = getRoundStartForQuarter()
+      const roundDates = getUpcomingRoundDates(4)
+      const stopsPerDay = await getStopsPerDay()
 
-      // Check again (race-condition guard)
-      const qStart = currentQuarterStart()
-      const qEnd = currentQuarterEnd()
-      const { data: existing } = await supabase
-        .from('service_rounds')
-        .select('id')
-        .gte('round_date', qStart)
-        .lte('round_date', qEnd)
-        .limit(1)
-        .maybeSingle()
+      for (const roundDate of roundDates) {
+        // Check if a round already exists for this date
+        const { data: existing } = await supabase
+          .from('service_rounds')
+          .select('id')
+          .eq('round_date', roundDate)
+          .limit(1)
+          .maybeSingle()
 
-      if (existing) return existing.id
+        if (existing) {
+          // If it has services, skip. If empty, delete and regenerate.
+          const { count } = await supabase
+            .from('services')
+            .select('id', { count: 'exact', head: true })
+            .eq('batch_id', existing.id)
+          if ((count ?? 0) > 0) continue
+          await supabase.from('service_rounds').delete().eq('id', existing.id)
+        }
 
-      // Insert the round record first
-      const { data: round, error: rErr } = await supabase
-        .from('service_rounds')
-        .insert({ round_date: roundDate, status: 'Active' })
-        .select()
-        .single()
-      if (rErr) throw rErr
-
-      // Generate and bulk-insert service records
-      const services = generateRound(round.id, customers, technicians, roundDate)
-      if (services.length > 0) {
-        const { error: sErr } = await supabase.from('services').insert(services)
-        if (sErr) throw sErr
+        await doGenerateRound(customers, technicians, roundDate, stopsPerDay)
       }
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: [QUERY_KEY] })
+      qc.invalidateQueries({ queryKey: ['services'] })
+    },
+  })
+}
 
-      return round.id as string
+// ─── Force-regenerate ALL rounds (delete everything, rebuild) ─────────────────
+
+export const useForceRegenerate = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({
+      customers,
+      technicians,
+    }: {
+      customers: Customer[]
+      technicians: Technician[]
+    }) => {
+      const roundDates = getUpcomingRoundDates(4)
+      const stopsPerDay = await getStopsPerDay()
+
+      for (const roundDate of roundDates) {
+        const { data: existing } = await supabase
+          .from('service_rounds')
+          .select('id')
+          .eq('round_date', roundDate)
+          .limit(1)
+          .maybeSingle()
+
+        if (existing) {
+          await supabase.from('services').delete().eq('batch_id', existing.id)
+          await supabase.from('service_rounds').delete().eq('id', existing.id)
+        }
+
+        await doGenerateRound(customers, technicians, roundDate, stopsPerDay)
+      }
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: [QUERY_KEY] })

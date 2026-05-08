@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { Users, Phone, Wrench, Pencil, Trash2, Eye, EyeOff, RefreshCw } from 'lucide-react'
-import { useTechnicians, useAddTechnician, useUpdateTechnician, useDeleteTechnician } from '@/hooks/useTechnicians'
+import { useNavigate } from 'react-router-dom'
+import { Users, Wrench, Pencil, Trash2, Eye, EyeOff, RefreshCw, ChevronRight, KeyRound } from 'lucide-react'
+import { useTechnicians, useAddTechnician, useUpdateTechnician, useDeleteTechnician, useResetTechnicianPassword } from '@/hooks/useTechnicians'
 import { useServices } from '@/hooks/useServices'
 import { AppShell } from '@/components/layout/AppShell'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -14,20 +15,27 @@ const generatePassword = () => {
 }
 
 const Technicians = () => {
+  const navigate = useNavigate()
   const { data: technicians = [], isLoading } = useTechnicians()
   const { data: services = [] } = useServices()
   const addTechnician = useAddTechnician()
   const updateTechnician = useUpdateTechnician()
   const deleteTechnician = useDeleteTechnician()
+  const resetPassword = useResetTechnicianPassword()
 
   const [addOpen, setAddOpen] = useState(false)
-  const [editTech, setEditTech] = useState<{ id: string; name: string; phone?: string } | null>(null)
+  const [editTech, setEditTech] = useState<{ id: string; name: string } | null>(null)
+  const [resetTech, setResetTech] = useState<{ id: string; name: string } | null>(null)
+  const [resetPwForm, setResetPwForm] = useState({ password: generatePassword() })
+  const [resetError, setResetError] = useState('')
+  const [resetSuccess, setResetSuccess] = useState(false)
+  const [showResetPw, setShowResetPw] = useState(false)
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [showPw, setShowPw] = useState(false)
   const [error, setError] = useState('')
 
   // Add form state
-  const [form, setForm] = useState({ name: '', phone: '', username: '', password: generatePassword() })
+  const [form, setForm] = useState({ name: '', password: generatePassword() })
 
   const techStats = (techId: string) => {
     const techServices = services.filter(s => s.technician_id === techId)
@@ -39,14 +47,14 @@ const Technicians = () => {
 
   const handleAdd = async () => {
     setError('')
-    if (!form.name.trim() || !form.username.trim() || !form.password.trim()) {
-      setError('Name, username and password are required')
+    if (!form.name.trim() || !form.password.trim()) {
+      setError('Name and password are required')
       return
     }
     try {
       await addTechnician.mutateAsync(form)
       setAddOpen(false)
-      setForm({ name: '', phone: '', username: '', password: generatePassword() })
+      setForm({ name: '', password: generatePassword() })
     } catch (e: any) {
       setError(e.message ?? 'Failed to create technician account')
     }
@@ -56,6 +64,29 @@ const Technicians = () => {
     if (!editTech) return
     await updateTechnician.mutateAsync(editTech)
     setEditTech(null)
+  }
+
+  const handleResetPassword = async () => {
+    if (!resetTech) return
+    setResetError('')
+    setResetSuccess(false)
+    if (resetPwForm.password.length < 6) {
+      setResetError('Password must be at least 6 characters')
+      return
+    }
+    try {
+      await resetPassword.mutateAsync({ technicianId: resetTech.id, newPassword: resetPwForm.password })
+      setResetSuccess(true)
+    } catch (e: any) {
+      setResetError(e.message ?? 'Failed to reset password')
+    }
+  }
+
+  const closeResetModal = () => {
+    setResetTech(null)
+    setResetError('')
+    setResetSuccess(false)
+    setResetPwForm({ password: generatePassword() })
   }
 
   const inputClass = "w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
@@ -91,23 +122,32 @@ const Technicians = () => {
               return (
                 <div key={tech.id} className="bg-white rounded-xl p-4 border border-slate-100">
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-full bg-teal-100 flex items-center justify-center shrink-0">
-                      <span className="text-teal-700 font-bold text-sm">{tech.name.charAt(0)}</span>
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="font-semibold text-slate-900 text-sm">{tech.name}</p>
-                      <div className="flex items-center gap-1 mt-0.5">
-                        <Phone size={11} className="text-slate-400" />
-                        <p className="text-xs text-slate-400">{tech.phone ?? tech.email}</p>
+                    <button
+                      onClick={() => navigate(`/technicians/${tech.id}`)}
+                      className="flex-1 min-w-0 flex items-center gap-3 text-left"
+                    >
+                      <div className="w-10 h-10 rounded-full bg-teal-100 flex items-center justify-center shrink-0">
+                        <span className="text-teal-700 font-bold text-sm">{tech.name.charAt(0)}</span>
                       </div>
-                      <div className="flex items-center gap-1 mt-0.5">
-                        <Wrench size={11} className="text-slate-400" />
-                        <p className="text-xs text-slate-400">{stats.pending} pending · {stats.done} done</p>
+                      <div className="flex-1 min-w-0">
+                        <p className="font-semibold text-slate-900 text-sm">{tech.name}</p>
+                        <div className="flex items-center gap-1 mt-0.5">
+                          <Wrench size={11} className="text-slate-400" />
+                          <p className="text-xs text-slate-400">{stats.pending} pending · {stats.done} done</p>
+                        </div>
                       </div>
-                    </div>
+                      <ChevronRight size={16} className="text-slate-300 shrink-0" />
+                    </button>
                     <div className="flex gap-1.5">
                       <button
-                        onClick={() => setEditTech({ id: tech.id, name: tech.name, phone: tech.phone })}
+                        onClick={() => setResetTech({ id: tech.id, name: tech.name })}
+                        title="Reset password"
+                        className="p-2 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-amber-600"
+                      >
+                        <KeyRound size={15} />
+                      </button>
+                      <button
+                        onClick={() => setEditTech({ id: tech.id, name: tech.name })}
                         className="p-2 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-teal-600"
                       >
                         <Pencil size={15} />
@@ -134,24 +174,7 @@ const Technicians = () => {
             <label className={labelClass}>Full Name *</label>
             <input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder="e.g. Kulwa Hassan" className={inputClass} />
           </div>
-          <div>
-            <label className={labelClass}>Phone</label>
-            <input value={form.phone} onChange={e => setForm(f => ({ ...f, phone: e.target.value }))} placeholder="+255 712 345 678" className={inputClass} />
-          </div>
-          <div>
-            <label className={labelClass}>Username *</label>
-            <div className="relative">
-              <input
-                value={form.username}
-                onChange={e => setForm(f => ({ ...f, username: e.target.value }))}
-                placeholder="e.g. kulwa"
-                className={inputClass}
-              />
-              {form.username && !form.username.includes('@') && (
-                <p className="text-xs text-slate-400 mt-1">Will login as: {form.username}@fairdeal.tech</p>
-              )}
-            </div>
-          </div>
+          <p className="text-xs text-slate-400">The technician will sign in with their name and the password below.</p>
           <div>
             <label className={labelClass}>Password *</label>
             <div className="flex gap-2">
@@ -194,12 +217,11 @@ const Technicians = () => {
         {editTech && (
           <div className="space-y-3">
             <div>
-              <label className={labelClass}>Name</label>
+              <label className={labelClass}>Display Name</label>
               <input value={editTech.name} onChange={e => setEditTech(t => t ? { ...t, name: e.target.value } : t)} className={inputClass} />
-            </div>
-            <div>
-              <label className={labelClass}>Phone</label>
-              <input value={editTech.phone ?? ''} onChange={e => setEditTech(t => t ? { ...t, phone: e.target.value } : t)} className={inputClass} />
+              <p className="text-xs text-amber-600 bg-amber-50 px-3 py-2 rounded-lg mt-2">
+                Note: changing the name only updates how they appear in the app. They will still log in with the original name.
+              </p>
             </div>
             <button
               onClick={handleUpdate}
@@ -207,6 +229,51 @@ const Technicians = () => {
               className="w-full bg-teal-600 text-white font-semibold py-3 rounded-xl text-sm disabled:opacity-60"
             >
               {updateTechnician.isPending ? 'Saving...' : 'Save Changes'}
+            </button>
+          </div>
+        )}
+      </Modal>
+
+      {/* Reset Password Modal */}
+      <Modal isOpen={!!resetTech} title={`Reset password for ${resetTech?.name ?? ''}`} onClose={closeResetModal}>
+        {resetTech && (
+          <div className="space-y-3">
+            <p className="text-xs text-slate-500">
+              Set a new password for this technician. Their account, name, and service history are preserved.
+              They will need to use this new password to sign in next time.
+            </p>
+            <div>
+              <label className={labelClass}>New Password *</label>
+              <div className="flex gap-2">
+                <div className="relative flex-1">
+                  <input
+                    type={showResetPw ? 'text' : 'password'}
+                    value={resetPwForm.password}
+                    onChange={e => setResetPwForm({ password: e.target.value })}
+                    className={inputClass}
+                  />
+                  <button type="button" onClick={() => setShowResetPw(v => !v)} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400">
+                    {showResetPw ? <EyeOff size={15} /> : <Eye size={15} />}
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setResetPwForm({ password: generatePassword() })}
+                  className="p-2.5 rounded-xl border border-slate-200 text-slate-500 hover:bg-slate-50"
+                  title="Generate password"
+                >
+                  <RefreshCw size={15} />
+                </button>
+              </div>
+            </div>
+            {resetError   && <p className="text-xs text-red-500 bg-red-50 px-3 py-2 rounded-lg">{resetError}</p>}
+            {resetSuccess && <p className="text-xs text-teal-600 bg-teal-50 px-3 py-2 rounded-lg">Password updated. Make sure to share the new password with them.</p>}
+            <button
+              onClick={handleResetPassword}
+              disabled={resetPassword.isPending}
+              className="w-full bg-amber-500 hover:bg-amber-600 text-white font-semibold py-3 rounded-xl text-sm disabled:opacity-60"
+            >
+              {resetPassword.isPending ? 'Resetting...' : resetSuccess ? 'Done' : 'Reset Password'}
             </button>
           </div>
         )}

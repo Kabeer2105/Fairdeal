@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom'
-import { Users, ShieldCheck, MessageSquare, Package, Map, Search, Trash2, Download, MapPin, Settings, ChevronRight, LogOut, Cpu } from 'lucide-react'
+import { Users, ShieldCheck, MessageSquare, Package, Map, Search, Trash2, Download, MapPin, Settings, ChevronRight, LogOut, Cpu, Sliders, Boxes } from 'lucide-react'
 import { AppShell } from '@/components/layout/AppShell'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { useAuth } from '@/context/AuthContext'
@@ -10,11 +10,13 @@ const menuItems = [
   { icon: MessageSquare,label: 'Complaints',            route: '/complaints'   },
   { icon: Package,      label: 'Filter Inventory',      route: '/inventory'    },
   { icon: Cpu,          label: 'RO Models',             route: '/ro-models'    },
+  { icon: Boxes,        label: 'Machines',              route: '/machines'     },
   { icon: MapPin,       label: 'Manage Locations',      route: '/locations'    },
   { icon: Map,          label: 'Customer Map',          route: '/map'          },
   { icon: Search,       label: 'Search',                route: '/search'       },
   { icon: Trash2,       label: 'Trash Bin',             route: '/trash'        },
   { icon: Download,     label: 'Data Export & Backup',  route: '/export'       },
+  { icon: Sliders,      label: 'Settings',              route: '/settings'     },
   { icon: Settings,     label: 'Account Settings',      route: '/account'      },
 ]
 

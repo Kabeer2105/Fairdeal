@@ -1,0 +1,34 @@
+Total raw rows:           579
+Customers imported:       558
+Extra installations:      10
+Skipped duplicates:       5
+Skipped incomplete rows:  6
+Flagged phone numbers:    0
+
+── DUPLICATE FGS (skipped) ─────────────────────────────────────────
+Row 88  FGS 0086B  SHIRAZ MUKHI  0782 786 990
+Row 109  FGS 0106B  ZAINUL DOSSA  0713 123 002
+Row 315  FGS 0310B  PRIYANKA TIWARI  0689 808 565
+Row 534  FGS 0526B  DIAMOND MAINTENANCE TZ LTD  0767 421 411
+Row 574  FGS 0565B  ZAKIR H IBRAHIM  0784 483 838
+
+── INCOMPLETE (skipped) ────────────────────────────────────────────
+Row 44  fgs=FGS 0043  name=(none)  date=(none)
+Row 210  fgs=FGS 0207  name=(none)  date=(none)
+Row 312  fgs=FGS 0308  name=(none)  date=(none)
+Row 530  fgs=FGS 0523  name=(none)  date=(none)
+Row 570  fgs=FGS 0562  name=(none)  date=(none)
+Row 572  fgs=FGS 0564  name=(none)  date=(none)
+
+── MULTI-MACHINE CUSTOMERS (consolidated) ──────────────────────────
+MURTAZA ZAINUDDIN ADAMEE (BUNGE)  →  FGS 0001, FGS 0008
+MOHAMMEDULBAQIR NOORUDIN KHANBHAI  →  FGS 0027, FGS 0296
+HONEST LOGISTICS LTS  →  FGS 0082, FGS 0085, FGS 0086
+HONEST TRANSPORTATION LTD  →  FGS 0083, FGS 0087
+VINTAGE MULTICUSINE LTD (MAMI WATA)  →  FGS 0138, FGS 0145
+FAISAL PREMJI  →  FGS 0174, FGS 0185
+ABDULMALIK AHMED  →  FGS 0298, FGS 0299
+MOHAMMED KAZIM SHARIF  →  FGS 0406, FGS 0467
+AJAY GOKALDAS  →  FGS 0441, FGS 0442
+
+── FLAGGED PHONES (manual review) ──────────────────────────────────

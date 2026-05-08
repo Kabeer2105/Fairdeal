@@ -1,12 +1,14 @@
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { AppShell } from '@/components/layout/AppShell'
 import { PageHeader } from '@/components/layout/PageHeader'
-import { useAddCustomer } from '@/hooks/useCustomers'
+import { useAddCustomer, useUpdateCustomerLocation } from '@/hooks/useCustomers'
 import { useLocations } from '@/hooks/useLocations'
 import { useRoModels } from '@/hooks/useRoModels'
+import { LocationPickerModal } from '@/components/shared/LocationPickerModal'
 
 const schema = z.object({
   name: z.string().min(1, 'Name is required'),
@@ -30,8 +32,11 @@ const schema = z.object({
 const CustomerAdd = () => {
   const navigate = useNavigate()
   const addCustomer = useAddCustomer()
+  const updateLocation = useUpdateCustomerLocation()
   const { data: locations = [] } = useLocations()
   const { data: roModels = [] } = useRoModels()
+
+  const [pinPicker, setPinPicker] = useState<{ id: string; area: string } | null>(null)
 
   const { register, handleSubmit, formState: { errors, isSubmitting }, setValue, watch } = useForm({
     resolver: zodResolver(schema),
@@ -42,12 +47,33 @@ const CustomerAdd = () => {
 
   const onSubmit = async (data: z.infer<typeof schema>) => {
     const fmt = (p?: string) => p ? (p.startsWith('+') ? p : `+255${p.replace(/^0/, '')}`) : undefined
-    const result = await addCustomer.mutateAsync({
+    const { customer, geocoded } = await addCustomer.mutateAsync({
       ...data,
       phone: fmt(data.phone) ?? '',
       whatsapp_number: fmt(data.whatsapp_number),
     })
-    navigate(`/customers/${result.id}`)
+    // If automatic geocoding failed, prompt the admin to drop a pin manually.
+    // It's skippable — they can do it later from the customer detail page.
+    if (!geocoded && data.address) {
+      setPinPicker({ id: customer.id, area: data.area })
+    } else {
+      navigate(`/customers/${customer.id}`)
+    }
+  }
+
+  const handlePinSave = async (lat: number, lng: number) => {
+    if (!pinPicker) return
+    await updateLocation.mutateAsync({ id: pinPicker.id, lat, lng })
+    const id = pinPicker.id
+    setPinPicker(null)
+    navigate(`/customers/${id}`)
+  }
+
+  const handlePinSkip = () => {
+    if (!pinPicker) return
+    const id = pinPicker.id
+    setPinPicker(null)
+    navigate(`/customers/${id}`)
   }
 
   const inputClass = "w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent"
@@ -197,6 +223,16 @@ const CustomerAdd = () => {
           {isSubmitting ? 'Adding...' : 'Add Customer'}
         </button>
       </form>
+
+      <LocationPickerModal
+        isOpen={!!pinPicker}
+        onClose={handlePinSkip}
+        onSave={handlePinSave}
+        onSkip={handlePinSkip}
+        area={pinPicker?.area}
+        title="Pin the customer's location"
+        description="We couldn't find this address automatically. Tap the map to drop a pin so the technician routing knows where to go. You can also skip and set this later."
+      />
     </AppShell>
   )
 }

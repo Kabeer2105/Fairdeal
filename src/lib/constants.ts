@@ -3,6 +3,8 @@ import type { Area, ServiceType, ComplaintType, PaymentMethod } from '@/types'
 export const AREAS: Area[] = [
   'Kariakoo', 'Upanga', 'Town', 'Kisutu', 'Ilala',
   'Kinondoni', 'Temeke', 'Mikocheni', 'Msasani', 'Oysterbay',
+  'Masaki', 'Magomeni', 'Jangwani', 'Mbagala', 'Kipawa', 'Kawe',
+  'Mbezi', 'Kunduchi', 'Vingunguti', 'Yombo', 'Buza', 'Tandika',
 ]
 
 // Approximate center coordinates for each Dar es-Salaam area (for map markers)
@@ -17,6 +19,18 @@ export const AREA_COORDINATES: Record<Area, [number, number]> = {
   Mikocheni:  [-6.7653,  39.2432],
   Msasani:    [-6.7700,  39.2803],
   Oysterbay:  [-6.7904,  39.2914],
+  Masaki:     [-6.7460,  39.2735],
+  Magomeni:   [-6.7990,  39.2487],
+  Jangwani:   [-6.8141,  39.2724],
+  Mbagala:    [-6.9302,  39.2570],
+  Kipawa:     [-6.8742,  39.2070],
+  Kawe:       [-6.7393,  39.2271],
+  Mbezi:      [-6.7167,  39.1633],
+  Kunduchi:   [-6.7050,  39.2087],
+  Vingunguti: [-6.8369,  39.2362],
+  Yombo:      [-6.9079,  39.2344],
+  Buza:       [-6.9100,  39.2200],
+  Tandika:    [-6.8758,  39.2566],
 }
 
 export const SERVICE_TYPES: ServiceType[] = [
@@ -56,8 +70,8 @@ export const MONTH_NAMES = [
 export const PHONE_PREFIX = '+255'
 
 // WhatsApp message templates
-export const WA_PAYMENT_REMINDER = (name: string, amount: number) =>
-  `Hello ${name}, your RO rental payment of TSh ${amount.toLocaleString()} is due for this month. Please make payment between 1st and 5th. Thank you - FairDeal RO Service.`
+export const WA_PAYMENT_REMINDER = (name: string, amount: number, serialNumber?: string) =>
+  `Hello ${name}, your RO rental payment of TSh ${amount.toLocaleString()} is due for this month. Please make payment between 1st and 5th.${serialNumber ? `\n\n*Reference Number: ${serialNumber}*\nPlease use this reference number when making payment (e.g. via Wakala) so we can identify your payment.` : ''}\n\nThank you - FairDeal RO Service.`
 
 export const WA_PAYMENT_THANKS = (name: string, amount: number, month: string) =>
   `Hello ${name}, thank you for your RO rental payment of TSh ${amount.toLocaleString()} for ${month}. We appreciate your continued support. - FairDeal RO Service.`

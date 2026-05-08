@@ -1,13 +1,13 @@
 import { useState } from 'react'
-import { LogOut, AlertTriangle, Download, CheckCircle2, Search, UserPlus, CreditCard, Wrench, MessageSquare, MapPin } from 'lucide-react'
+import { LogOut, AlertTriangle, Download, CheckCircle2, Search, UserPlus, CreditCard, Wrench, MessageSquare, MapPin, ArrowRightCircle } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '@/context/AuthContext'
 import { AppShell } from '@/components/layout/AppShell'
 import { useCustomers } from '@/hooks/useCustomers'
-import { useServices, useTodaySchedule } from '@/hooks/useServices'
+import { useServices, useTodaySchedule, usePullNextStop } from '@/hooks/useServices'
 import { useComplaints } from '@/hooks/useComplaints'
 import { useInventory } from '@/hooks/useInventory'
-import { useMonthlyPayments } from '@/hooks/usePayments'
+import { useMonthlyPayments, useYearlyRevenue } from '@/hooks/usePayments'
 import { useTechnicians } from '@/hooks/useTechnicians'
 import { usePWAInstall } from '@/hooks/usePWAInstall'
 import { useCompleteService } from '@/hooks/useServices'
@@ -31,13 +31,27 @@ const TechHome = () => {
   const { data: todayStops = [], isLoading } = useTodaySchedule(myTech?.id)
   const { data: allServices = [] } = useServices(myTech?.id)
   const completeService = useCompleteService()
+  const pullNext = usePullNextStop()
   const [confirmId, setConfirmId] = useState<string | null>(null)
+  const [pullError, setPullError] = useState('')
 
   const pending = allServices.filter(s => s.status === 'Pending')
   const upcomingCount = pending.filter(s => s.scheduled_date > today && s.scheduled_date <= weekEnd).length
+  const futurePending = pending.filter(s => s.scheduled_date > today && s.batch_id)
   const overdueCount  = pending.filter(s => s.scheduled_date < today && !s.batch_id).length
   const doneTodayCount = todayStops.filter(s => s.status === 'Completed').length
   const pendingTodayCount = todayStops.filter(s => s.status === 'Pending').length
+
+  const handlePullNext = async () => {
+    if (!myTech?.id) return
+    setPullError('')
+    try {
+      const next = await pullNext.mutateAsync({ technicianId: myTech.id })
+      if (!next) setPullError('No upcoming stops to pull')
+    } catch (e: any) {
+      setPullError(e.message ?? 'Failed to pull next stop')
+    }
+  }
 
   return (
     <AppShell>
@@ -104,8 +118,19 @@ const TechHome = () => {
             </div>
             <p className="text-sm font-semibold text-slate-700">No stops today</p>
             <p className="text-xs text-slate-400">
-              {upcomingCount > 0 ? `${upcomingCount} scheduled later this week` : 'All caught up!'}
+              {futurePending.length > 0 ? `${futurePending.length} scheduled in upcoming days` : 'All caught up!'}
             </p>
+            {futurePending.length > 0 && (
+              <button
+                onClick={handlePullNext}
+                disabled={pullNext.isPending}
+                className="flex items-center gap-2 mt-1 px-4 py-2 rounded-xl bg-teal-600 text-white text-xs font-semibold disabled:opacity-60"
+              >
+                <ArrowRightCircle size={14} />
+                {pullNext.isPending ? 'Pulling...' : 'Pull Next Stop'}
+              </button>
+            )}
+            {pullError && <p className="text-xs text-red-500">{pullError}</p>}
             {upcomingCount > 0 && (
               <button onClick={() => navigate('/services')} className="text-xs text-teal-600 font-medium">
                 View full schedule →
@@ -150,6 +175,17 @@ const TechHome = () => {
                 </div>
               </div>
             ))}
+            {pendingTodayCount === 0 && futurePending.length > 0 && (
+              <button
+                onClick={handlePullNext}
+                disabled={pullNext.isPending}
+                className="w-full flex items-center justify-center gap-2 mt-2 px-4 py-3 rounded-xl bg-teal-600 text-white text-sm font-semibold disabled:opacity-60"
+              >
+                <ArrowRightCircle size={15} />
+                {pullNext.isPending ? 'Pulling...' : 'Pull Next Stop'}
+              </button>
+            )}
+            {pullError && <p className="text-xs text-red-500 text-center">{pullError}</p>}
             <button
               onClick={() => navigate('/services')}
               className="w-full text-center text-xs text-teal-600 font-medium py-2"
@@ -199,13 +235,21 @@ const AdminHome = () => {
   const { data: complaints = [] } = useComplaints()
   const { data: inventory = [] } = useInventory()
   const { data: payments = [] } = useMonthlyPayments(currentMonthYear())
+  const { data: yearRevenue = 0 } = useYearlyRevenue(new Date().getFullYear())
 
   const activeCustomers  = customers.filter(c => c.status === 'Active')
   const servicesDueSoon  = services.filter(s => s.status === 'Pending' && s.scheduled_date >= today && s.scheduled_date <= weekEnd)
   const openComplaints   = complaints.filter(c => c.status === 'Open')
   const lowStockItems    = inventory.filter(i => i.quantity < i.minimum_stock)
-  const monthRevenue     = payments.filter(p => p.status === 'Paid').reduce((sum, p) => sum + p.amount, 0)
-  const unpaidCount      = payments.filter(p => p.status === 'Unpaid').length
+  const monthRevenue     = payments.filter(p => p.status === 'Paid' || p.status === 'Partial').reduce((sum, p) => sum + p.amount, 0)
+
+  // Unpaid = active customers with no payment record this month OR record with status Unpaid
+  // (must match PaymentList's logic so the counts agree)
+  const paymentMap = new Map(payments.map(p => [p.customer_id, p]))
+  const unpaidCount = activeCustomers.filter(c => {
+    const p = paymentMap.get(c.id)
+    return !p || p.status === 'Unpaid'
+  }).length
 
   const stats = [
     { label: 'Total Customers', value: customers.length,       route: '/customers'  },
@@ -214,6 +258,7 @@ const AdminHome = () => {
     { label: 'Services Due',    value: servicesDueSoon.length, route: '/services'   },
     { label: 'Open Complaints', value: openComplaints.length,  route: '/complaints' },
     { label: 'Revenue This Month', value: formatTSh(monthRevenue), route: '/payments' },
+    { label: 'Revenue This Year',  value: formatTSh(yearRevenue),  route: '/payments' },
   ]
 
   return (

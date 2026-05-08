@@ -11,6 +11,18 @@ export type Area =
   | 'Mikocheni'
   | 'Msasani'
   | 'Oysterbay'
+  | 'Masaki'
+  | 'Magomeni'
+  | 'Jangwani'
+  | 'Mbagala'
+  | 'Kipawa'
+  | 'Kawe'
+  | 'Mbezi'
+  | 'Kunduchi'
+  | 'Vingunguti'
+  | 'Yombo'
+  | 'Buza'
+  | 'Tandika'
 
 export type CustomerStatus = 'Active' | 'Inactive'
 export type PaymentMethod = 'Cash' | 'Mobile Money'
@@ -47,6 +59,7 @@ export interface Customer {
   name: string
   phone: string
   whatsapp_number?: string
+  additional_phones?: string[]
   area: string
   address?: string
   nida_number?: string
@@ -91,6 +104,8 @@ export interface CustomerInstallation {
   ro_model?: Pick<RoModel, 'id' | 'name'>
 }
 
+export type PaymentSource = 'manual' | 'azampay'
+
 export interface Payment {
   id: string
   customer_id: string
@@ -101,8 +116,13 @@ export interface Payment {
   status: PaymentStatus
   recorded_by?: string
   created_at: string
+  // AzamPay fields (null/undefined for manual payments)
+  installation_id?: string
+  machine_reference?: string        // FGS number used, e.g. "FGS-2401"
+  azampay_transaction_id?: string
+  payment_source?: PaymentSource
   // joined
-  customer?: Pick<Customer, 'id' | 'name' | 'phone' | 'whatsapp_number' | 'monthly_rent'>
+  customer?: Pick<Customer, 'id' | 'name' | 'phone' | 'whatsapp_number' | 'monthly_rent' | 'deleted_at' | 'installation_date'>
 }
 
 export interface Technician {
@@ -129,8 +149,19 @@ export interface Service {
   created_by?: string
   created_at: string
   // joined
-  customer?: Pick<Customer, 'id' | 'name' | 'area' | 'phone' | 'address'>
+  customer?: Pick<Customer, 'id' | 'name' | 'area' | 'phone' | 'address' | 'deleted_at'>
   technician?: Pick<Technician, 'id' | 'name'>
+}
+
+export type MachineStatus = 'In Stock' | 'Rented' | 'Maintenance' | 'Retired'
+
+export interface Machine {
+  id: string
+  ro_serial_number: string
+  status: MachineStatus
+  notes?: string
+  created_at: string
+  updated_at: string
 }
 
 export interface ServiceRound {

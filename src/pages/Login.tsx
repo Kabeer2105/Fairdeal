@@ -6,9 +6,10 @@ import { z } from 'zod'
 import { Droplets, Eye, EyeOff } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/context/AuthContext'
+import { nameToAuthEmail } from '@/lib/formatters'
 
 const schema = z.object({
-  email: z.string().email('Enter a valid email'),
+  identifier: z.string().min(3, 'Enter your email or phone'),
   password: z.string().min(6, 'Password must be at least 6 characters'),
 })
 type FormData = z.infer<typeof schema>
@@ -24,8 +25,11 @@ const Login = () => {
 
   if (session) return <Navigate to="/" replace />
 
-  const onSubmit = async ({ email, password }: FormData) => {
+  const onSubmit = async ({ identifier, password }: FormData) => {
     setServerError('')
+    // Admins enter their email; technicians enter their full name. We slug the
+    // name into a synthetic Supabase Auth email under the hood.
+    const email = identifier.includes('@') ? identifier.trim() : nameToAuthEmail(identifier)
     const { error } = await supabase.auth.signInWithPassword({ email, password })
     if (error) setServerError(error.message)
   }
@@ -49,17 +53,17 @@ const Login = () => {
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
             <div>
               <label className="text-sm font-medium text-slate-700 block mb-1.5">
-                Email
+                Email or Name
               </label>
               <input
-                {...register('email')}
-                type="email"
-                placeholder="you@fairdeal.tech"
-                autoComplete="email"
+                {...register('identifier')}
+                type="text"
+                placeholder="admin email, or your full name"
+                autoComplete="username"
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent transition"
               />
-              {errors.email && (
-                <p className="text-xs text-red-500 mt-1">{errors.email.message}</p>
+              {errors.identifier && (
+                <p className="text-xs text-red-500 mt-1">{errors.identifier.message}</p>
               )}
             </div>
 

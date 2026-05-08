@@ -11,7 +11,7 @@ export const useMonthlyPayments = (monthYear: string) => {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('payments')
-        .select('*, customer:customers(id, name, phone, whatsapp_number, monthly_rent, area, status, deleted_at)')
+        .select('*, customer:customers(id, name, phone, whatsapp_number, monthly_rent, area, status, deleted_at, installation_date)')
         .eq('month_year', monthYear)
         .order('created_at', { ascending: false })
       if (error) throw error

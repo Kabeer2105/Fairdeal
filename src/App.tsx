@@ -15,6 +15,7 @@ import PaymentAdd from '@/pages/payments/PaymentAdd'
 import ServiceList from '@/pages/services/ServiceList'
 import ServiceAdd from '@/pages/services/ServiceAdd'
 import Technicians from '@/pages/Technicians'
+import TechnicianDetail from '@/pages/TechnicianDetail'
 import Admins from '@/pages/Admins'
 import AccountSettings from '@/pages/AccountSettings'
 import ComplaintList from '@/pages/complaints/ComplaintList'
@@ -26,6 +27,8 @@ import Export from '@/pages/Export'
 import SalesList from '@/pages/sales/SalesList'
 import SaleAdd from '@/pages/sales/SaleAdd'
 import RoModels from '@/pages/RoModels'
+import Settings from '@/pages/Settings'
+import Machines from '@/pages/Machines'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -51,8 +54,11 @@ const App = () => (
           <Route path="/services" element={<ProtectedRoute><ServiceList /></ProtectedRoute>} />
           <Route path="/services/add" element={<ProtectedRoute requiredRole="admin"><ServiceAdd /></ProtectedRoute>} />
           <Route path="/technicians" element={<ProtectedRoute requiredRole="admin"><Technicians /></ProtectedRoute>} />
+          <Route path="/technicians/:id" element={<ProtectedRoute requiredRole="admin"><TechnicianDetail /></ProtectedRoute>} />
           <Route path="/admins" element={<ProtectedRoute requiredRole="admin"><Admins /></ProtectedRoute>} />
           <Route path="/account" element={<ProtectedRoute><AccountSettings /></ProtectedRoute>} />
+          <Route path="/settings" element={<ProtectedRoute requiredRole="admin"><Settings /></ProtectedRoute>} />
+          <Route path="/machines" element={<ProtectedRoute requiredRole="admin"><Machines /></ProtectedRoute>} />
           <Route path="/complaints" element={<ProtectedRoute requiredRole="admin"><ComplaintList /></ProtectedRoute>} />
           <Route path="/complaints/add" element={<ProtectedRoute requiredRole="admin"><ComplaintAdd /></ProtectedRoute>} />
           <Route path="/inventory" element={<ProtectedRoute requiredRole="admin"><Inventory /></ProtectedRoute>} />

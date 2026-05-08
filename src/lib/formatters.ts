@@ -17,6 +17,23 @@ export const formatPhone = (phone: string): string => {
 export const phoneForWhatsApp = (phone: string): string =>
   phone.replace('+', '')
 
+/**
+ * Slugify a technician name into a deterministic auth identifier used as the
+ * "email" for Supabase Auth. Technicians sign in with their name only — they
+ * never see or use a real email address.
+ *   "Kulwa Hassan" → "tech_kulwa-hassan@fairdeal.local"
+ */
+export const nameToAuthEmail = (name: string): string => {
+  const slug = name
+    .toLowerCase()
+    .trim()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+  return `tech_${slug}@fairdeal.local`
+}
+
 /** Format ISO date to readable: 26 Mar 2026 */
 export const formatDate = (date: string): string => {
   const d = new Date(date)

@@ -9,8 +9,8 @@ export const openWhatsApp = (phone: string, message: string): void => {
   window.open(url, '_blank', 'noopener,noreferrer')
 }
 
-export const sendPaymentReminder = (phone: string, name: string, amount: number): void => {
-  openWhatsApp(phone, WA_PAYMENT_REMINDER(name, amount))
+export const sendPaymentReminder = (phone: string, name: string, amount: number, serialNumber?: string): void => {
+  openWhatsApp(phone, WA_PAYMENT_REMINDER(name, amount, serialNumber))
 }
 
 export const sendPaymentThanks = (phone: string, name: string, amount: number, month: string): void => {

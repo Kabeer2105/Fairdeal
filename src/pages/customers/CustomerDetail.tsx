@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { Phone, MapPin, Calendar, Cpu, Shield, MessageCircle, Pencil, Trash2, Plus, Wrench, AlertCircle, X } from 'lucide-react'
+import { Phone, MapPin, Calendar, Cpu, Shield, MessageCircle, Pencil, Trash2, Plus, Wrench, AlertCircle, X, MapPinned } from 'lucide-react'
 import { useForm } from 'react-hook-form'
-import { useCustomer, useUpdateCustomer, useSoftDeleteCustomer } from '@/hooks/useCustomers'
+import { useCustomer, useUpdateCustomer, useSoftDeleteCustomer, useUpdateCustomerLocation } from '@/hooks/useCustomers'
+import { LocationPickerModal } from '@/components/shared/LocationPickerModal'
 import { AppShell } from '@/components/layout/AppShell'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Badge } from '@/components/ui/Badge'
@@ -26,6 +27,7 @@ const CustomerDetail = () => {
   const navigate = useNavigate()
   const { data: customer, isLoading } = useCustomer(id!)
   const updateCustomer = useUpdateCustomer()
+  const updateLocation = useUpdateCustomerLocation()
   const softDelete = useSoftDeleteCustomer()
   const { data: locations = [] } = useLocations()
   const { data: roModels = [] } = useRoModels()
@@ -40,6 +42,7 @@ const CustomerDetail = () => {
   const [activeTab, setActiveTab] = useState<Tab>('payments')
   const [editOpen, setEditOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
+  const [pinOpen, setPinOpen] = useState(false)
 
   // Installation state
   const [addMachineOpen, setAddMachineOpen] = useState(false)
@@ -244,15 +247,24 @@ const CustomerDetail = () => {
             {customer.address && (
               <div className="flex items-center gap-2 text-sm text-slate-600">
                 <MapPin size={14} className="text-slate-400 shrink-0" />
-                <span>{customer.address}, {customer.area}</span>
+                <span className="flex-1">{customer.address}, {customer.area}</span>
               </div>
             )}
             {!customer.address && customer.area && (
               <div className="flex items-center gap-2 text-sm text-slate-600">
                 <MapPin size={14} className="text-slate-400 shrink-0" />
-                <span>{customer.area}</span>
+                <span className="flex-1">{customer.area}</span>
               </div>
             )}
+            <button
+              onClick={() => setPinOpen(true)}
+              className="flex items-center gap-1.5 text-xs font-medium text-teal-600 hover:text-teal-700 mt-0.5"
+            >
+              <MapPinned size={12} />
+              {customer.latitude != null && customer.longitude != null
+                ? `Pin set (${customer.latitude.toFixed(4)}, ${customer.longitude.toFixed(4)}) — Edit`
+                : 'Set location on map'}
+            </button>
             {customer.installation_date && (
               <div className="flex items-center gap-2 text-sm text-slate-600">
                 <Calendar size={14} className="text-slate-400 shrink-0" />
@@ -315,7 +327,7 @@ const CustomerDetail = () => {
           </button>
 
           <button
-            onClick={() => sendPaymentReminder(customer.whatsapp_number || customer.phone, customer.name, totalRent)}
+            onClick={() => sendPaymentReminder(customer.whatsapp_number || customer.phone, customer.name, totalRent, customer.ro_serial_number)}
             className="flex items-center justify-center gap-1.5 bg-green-50 border border-green-200 rounded-xl py-2.5 text-sm font-medium text-green-700 hover:bg-green-100"
           >
             <MessageCircle size={15} /> WhatsApp
@@ -630,6 +642,20 @@ const CustomerDetail = () => {
         destructive
         onConfirm={onDelete}
         onCancel={() => setDeleteOpen(false)}
+      />
+
+      <LocationPickerModal
+        isOpen={pinOpen}
+        onClose={() => setPinOpen(false)}
+        onSave={async (lat, lng) => {
+          await updateLocation.mutateAsync({ id: customer.id, lat, lng })
+          setPinOpen(false)
+        }}
+        area={customer.area}
+        initialLat={customer.latitude}
+        initialLng={customer.longitude}
+        title="Customer location"
+        description="Tap the map to drop or move the pin. This is what the technician routing uses for distance calculations."
       />
     </AppShell>
   )

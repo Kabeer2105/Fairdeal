@@ -34,10 +34,8 @@ export const useAddAdmin = () => {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async ({
-      name, username, password,
-    }: { name: string; username: string; password: string }) => {
-      const email = username.includes('@') ? username : `${username}@fairdeal.tech`
-
+      name, email, password,
+    }: { name: string; email: string; password: string }) => {
       // 1. Create auth account
       const { data: authData, error: authError } = await supabase.auth.signUp({
         email,
