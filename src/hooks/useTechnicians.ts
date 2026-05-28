@@ -25,35 +25,15 @@ export const useAddTechnician = () => {
     mutationFn: async ({
       name, password,
     }: { name: string; password: string }) => {
-      // Technicians sign in with their name only. We derive a deterministic
-      // synthetic email so Supabase Auth (which requires email or phone) has
-      // something to bind to. The technician never sees this email.
       const email = nameToAuthEmail(name)
-
-      const { data: authData, error: authError } = await supabase.auth.signUp({
-        email,
-        password,
-        options: { data: { full_name: name, role: 'technician' } },
+      // Use an Edge Function so the auth user is created server-side via
+      // admin.createUser() — this does NOT touch the browser session, so the
+      // admin stays logged in.
+      const { data, error } = await supabase.functions.invoke('create-technician', {
+        body: { name, email, password },
       })
-      if (authError) {
-        if (/already registered/i.test(authError.message)) {
-          throw new Error('A technician with this name already exists. Use a different name (e.g. add a last initial).')
-        }
-        throw authError
-      }
-      if (!authData.user) throw new Error('Failed to create user account')
-
-      await supabase
-        .from('profiles')
-        .update({ full_name: name, role: 'technician' })
-        .eq('id', authData.user.id)
-
-      const { error: techError } = await supabase.from('technicians').insert({
-        profile_id: authData.user.id,
-        name,
-        email,
-      })
-      if (techError) throw techError
+      if (error) throw new Error(error.message ?? 'Failed to create technician')
+      if (data && (data as any).error) throw new Error((data as any).error)
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: [QUERY_KEY] }),
   })

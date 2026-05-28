@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { Plus, Wrench, CheckCircle2, Clock, MapPin, RefreshCw, BarChart2, ChevronLeft, ChevronRight } from 'lucide-react'
+import { useNavigate, Link } from 'react-router-dom'
+import { Plus, Wrench, CheckCircle2, Clock, MapPin, RefreshCw, BarChart2, ChevronLeft, ChevronRight, Search, X } from 'lucide-react'
 import { useCompleteService, useTodaySchedule, useServicesByMonth, useServicesByMonthForTech } from '@/hooks/useServices'
 import { useCurrentRound, useGenerateRound, useForceRegenerate, useCarryOver, useRoundStats } from '@/hooks/useServiceRounds'
 import { useAuth } from '@/context/AuthContext'
@@ -318,7 +318,9 @@ const ServiceStopCard = ({
         </div>
       )}
       <div className="flex-1 min-w-0">
-        <p className="font-semibold text-slate-900 text-sm">{service.customer?.name ?? 'Unknown'}</p>
+        <Link to={`/customers/${service.customer_id}`} className="font-semibold text-slate-900 text-sm hover:text-teal-600">
+          {service.customer?.name ?? 'Unknown'}
+        </Link>
         {service.customer?.address && (
           <p className="text-xs text-slate-500 mt-0.5 flex items-center gap-1">
             <MapPin size={10} className="shrink-0" />{service.customer.address}
@@ -516,10 +518,16 @@ const AdminServiceCards = ({
   onComplete: (id: string) => void
 }) => {
   const [statusTab, setStatusTab] = useState<StatusTab>('pending')
+  const [search, setSearch] = useState('')
 
-  const pending   = services.filter(s => s.status === 'Pending')
-  const completed = services.filter(s => s.status === 'Completed')
-  const items = statusTab === 'pending' ? pending : completed
+  const q = search.trim().toLowerCase()
+  const allPending   = services.filter(s => s.status === 'Pending')
+  const allCompleted = services.filter(s => s.status === 'Completed')
+
+  const searchResults = q
+    ? services.filter(s => (s.customer?.name ?? '').toLowerCase().includes(q))
+    : []
+  const tabItems = statusTab === 'pending' ? allPending : allCompleted
 
   const groupByDateAndBuilding = (list: Service[]) => {
     const dateMap = new Map<string, Map<string, Service[]>>()
@@ -533,108 +541,144 @@ const AdminServiceCards = ({
     return Array.from(dateMap.entries()).sort(([a], [b]) => a.localeCompare(b))
   }
 
+  const ServiceCard = ({ service }: { service: Service }) => (
+    <div className="bg-white rounded-xl p-4 border border-slate-100">
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-2">
+            {service.stop_order != null && (
+              <span className="text-[10px] font-bold bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded">
+                #{service.stop_order > 0 ? service.stop_order : 'C'}
+              </span>
+            )}
+            <Link to={`/customers/${service.customer_id}`} className="font-semibold text-slate-900 text-sm truncate hover:text-teal-600">
+              {service.customer?.name ?? 'Unknown'}
+            </Link>
+          </div>
+          {service.customer?.address && (
+            <p className="text-xs text-slate-500 mt-0.5 flex items-center gap-1">
+              <MapPin size={10} className="shrink-0" />{service.customer.address}
+            </p>
+          )}
+          <p className="text-xs text-slate-400 mt-0.5">{service.customer?.area}</p>
+          {service.technician && (
+            <p className="text-xs text-slate-400 mt-0.5">Tech: {service.technician.name}</p>
+          )}
+        </div>
+        <Badge variant={service.status === 'Completed' ? 'completed' : 'pending'}>
+          {service.status}
+        </Badge>
+      </div>
+      {service.status === 'Pending' && (
+        <button
+          onClick={() => onComplete(service.id)}
+          className="w-full mt-3 py-2 rounded-xl bg-teal-50 border border-teal-200 text-teal-700 text-xs font-semibold hover:bg-teal-100"
+        >
+          ✓ Mark as Completed
+        </button>
+      )}
+    </div>
+  )
+
   return (
     <>
-      <div className="grid grid-cols-2 bg-white rounded-2xl p-1 gap-1">
-        {([
-          { key: 'pending' as StatusTab, label: 'Pending', count: pending.length, icon: Clock },
-          { key: 'done'    as StatusTab, label: 'Done',    count: completed.length, icon: CheckCircle2 },
-        ]).map(({ key, label, count, icon: Icon }) => (
-          <button
-            key={key}
-            onClick={() => setStatusTab(key)}
-            className={`flex items-center justify-center gap-2 py-2.5 rounded-xl text-xs font-medium transition-colors ${
-              statusTab === key ? 'bg-teal-600 text-white' : 'text-slate-500 hover:bg-slate-50'
-            }`}
-          >
-            <Icon size={13} />
-            {label}
-            <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${statusTab === key ? 'bg-teal-500' : 'bg-slate-100 text-slate-500'}`}>
-              {count}
-            </span>
+      {/* Search — above tabs */}
+      <div className="relative">
+        <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+        <input
+          type="text"
+          value={search}
+          onChange={e => setSearch(e.target.value)}
+          placeholder="Search customer name across all statuses..."
+          className="w-full pl-9 pr-9 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
+        />
+        {search && (
+          <button onClick={() => setSearch('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+            <X size={14} />
           </button>
-        ))}
+        )}
       </div>
 
       {isLoading ? (
         <div className="space-y-2 animate-pulse">
           {[1,2,3].map(i => <div key={i} className="bg-white rounded-xl h-24" />)}
         </div>
-      ) : items.length === 0 ? (
-        <EmptyState
-          icon={statusTab === 'done' ? CheckCircle2 : Wrench}
-          title={statusTab === 'pending' ? 'No pending services this month' : 'No completed services this month'}
-        />
-      ) : (
-        <div className="space-y-4">
-          {groupByDateAndBuilding(items).map(([date, buildingMap]) => (
-            <div key={date}>
-              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2 px-1">
-                {new Date(date + 'T00:00:00').toLocaleDateString('en', { weekday: 'short', day: 'numeric', month: 'short' })}
-                <span className="ml-2 font-normal normal-case">· {Array.from(buildingMap.values()).flat().length} stops</span>
-              </p>
-              <div className="space-y-3">
-                {Array.from(buildingMap.entries()).map(([buildingKey, stops]) => {
-                  const isBuilding = stops.length > 1 && !buildingKey.startsWith('__solo__')
-                  return (
-                    <div key={buildingKey}>
-                      {isBuilding && (
-                        <div className="flex items-center gap-1.5 mb-1.5 px-1">
-                          <MapPin size={11} className="text-teal-500" />
-                          <p className="text-xs font-semibold text-teal-700">
-                            {stops[0].customer?.address} · {stops.length} machines
-                          </p>
-                        </div>
-                      )}
-                      <div className="space-y-2">
-                        {stops
-                          .sort((a, b) => (a.stop_order ?? 0) - (b.stop_order ?? 0))
-                          .map(service => (
-                            <div key={service.id} className="bg-white rounded-xl p-4 border border-slate-100">
-                              <div className="flex items-start justify-between gap-2">
-                                <div className="flex-1 min-w-0">
-                                  <div className="flex items-center gap-2">
-                                    {service.stop_order != null && (
-                                      <span className="text-[10px] font-bold bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded">
-                                        #{service.stop_order > 0 ? service.stop_order : 'C'}
-                                      </span>
-                                    )}
-                                    <p className="font-semibold text-slate-900 text-sm truncate">
-                                      {service.customer?.name ?? 'Unknown'}
-                                    </p>
-                                  </div>
-                                  {service.customer?.address && (
-                                    <p className="text-xs text-slate-500 mt-0.5 flex items-center gap-1">
-                                      <MapPin size={10} className="shrink-0" />{service.customer.address}
-                                    </p>
-                                  )}
-                                  <p className="text-xs text-slate-400 mt-0.5">{service.customer?.area}</p>
-                                  {service.technician && (
-                                    <p className="text-xs text-slate-400 mt-0.5">Tech: {service.technician.name}</p>
-                                  )}
-                                </div>
-                                <Badge variant={service.status === 'Completed' ? 'completed' : 'pending'}>
-                                  {service.status}
-                                </Badge>
-                              </div>
-                              {service.status === 'Pending' && (
-                                <button
-                                  onClick={() => onComplete(service.id)}
-                                  className="w-full mt-3 py-2 rounded-xl bg-teal-50 border border-teal-200 text-teal-700 text-xs font-semibold hover:bg-teal-100"
-                                >
-                                  ✓ Mark as Completed
-                                </button>
-                              )}
-                            </div>
-                          ))}
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
+      ) : q ? (
+        /* ── Unified search results ── */
+        <>
+          <p className="text-xs text-slate-400 px-1">{searchResults.length} result{searchResults.length !== 1 ? 's' : ''} across all statuses</p>
+          {searchResults.length === 0 ? (
+            <EmptyState icon={Search} title="No services found" description={`No customer matches "${search}"`} />
+          ) : (
+            <div className="space-y-2">
+              {searchResults.map(service => <ServiceCard key={service.id} service={service} />)}
             </div>
-          ))}
-        </div>
+          )}
+        </>
+      ) : (
+        /* ── Normal tab view ── */
+        <>
+          <div className="grid grid-cols-2 bg-white rounded-2xl p-1 gap-1">
+            {([
+              { key: 'pending' as StatusTab, label: 'Pending', count: allPending.length, icon: Clock },
+              { key: 'done'    as StatusTab, label: 'Done',    count: allCompleted.length, icon: CheckCircle2 },
+            ]).map(({ key, label, count, icon: Icon }) => (
+              <button
+                key={key}
+                onClick={() => setStatusTab(key)}
+                className={`flex items-center justify-center gap-2 py-2.5 rounded-xl text-xs font-medium transition-colors ${
+                  statusTab === key ? 'bg-teal-600 text-white' : 'text-slate-500 hover:bg-slate-50'
+                }`}
+              >
+                <Icon size={13} />
+                {label}
+                <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${statusTab === key ? 'bg-teal-500' : 'bg-slate-100 text-slate-500'}`}>
+                  {count}
+                </span>
+              </button>
+            ))}
+          </div>
+
+          {tabItems.length === 0 ? (
+            <EmptyState
+              icon={statusTab === 'done' ? CheckCircle2 : Wrench}
+              title={statusTab === 'pending' ? 'No pending services this month' : 'No completed services this month'}
+            />
+          ) : (
+            <div className="space-y-4">
+              {groupByDateAndBuilding(tabItems).map(([date, buildingMap]) => (
+                <div key={date}>
+                  <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2 px-1">
+                    {new Date(date + 'T00:00:00').toLocaleDateString('en', { weekday: 'short', day: 'numeric', month: 'short' })}
+                    <span className="ml-2 font-normal normal-case">· {Array.from(buildingMap.values()).flat().length} stops</span>
+                  </p>
+                  <div className="space-y-3">
+                    {Array.from(buildingMap.entries()).map(([buildingKey, stops]) => {
+                      const isBuilding = stops.length > 1 && !buildingKey.startsWith('__solo__')
+                      return (
+                        <div key={buildingKey}>
+                          {isBuilding && (
+                            <div className="flex items-center gap-1.5 mb-1.5 px-1">
+                              <MapPin size={11} className="text-teal-500" />
+                              <p className="text-xs font-semibold text-teal-700">
+                                {stops[0].customer?.address} · {stops.length} machines
+                              </p>
+                            </div>
+                          )}
+                          <div className="space-y-2">
+                            {stops
+                              .sort((a, b) => (a.stop_order ?? 0) - (b.stop_order ?? 0))
+                              .map(service => <ServiceCard key={service.id} service={service} />)}
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </>
       )}
     </>
   )

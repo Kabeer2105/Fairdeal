@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { Phone, MapPin, Calendar, Cpu, Shield, MessageCircle, Pencil, Trash2, Plus, Wrench, AlertCircle, X, MapPinned } from 'lucide-react'
+import { Phone, MapPin, Calendar, Cpu, Shield, MessageCircle, Pencil, Trash2, Plus, Wrench, AlertCircle, X, MapPinned, FileText } from 'lucide-react'
 import { useForm } from 'react-hook-form'
 import { useCustomer, useUpdateCustomer, useSoftDeleteCustomer, useUpdateCustomerLocation } from '@/hooks/useCustomers'
 import { LocationPickerModal } from '@/components/shared/LocationPickerModal'
@@ -18,6 +18,7 @@ import { useCustomerServices } from '@/hooks/useServices'
 import { useCustomerComplaints } from '@/hooks/useComplaints'
 import { useRoModels } from '@/hooks/useRoModels'
 import { useInstallations, useAddInstallation, useUpdateInstallation, useDeleteInstallation } from '@/hooks/useInstallations'
+import DocUpload from '@/components/shared/DocUpload'
 import type { CustomerFormData, CustomerInstallation } from '@/types'
 
 type Tab = 'payments' | 'services' | 'complaints' | 'machines' | 'docs'
@@ -500,7 +501,27 @@ const CustomerDetail = () => {
               </div>
             )}
             {activeTab === 'docs' && (
-              <EmptyState icon={Shield} title="No documents" description="Uploaded NIDA and passport copies will appear here" />
+              <div className="space-y-4">
+                <p className="text-xs text-slate-400">Files are stored securely. Tap to view or replace a document.</p>
+                <DocUpload
+                  label="NIDA Card"
+                  value={customer.nida_card_url}
+                  onChange={url => updateCustomer.mutate({ id: id!, data: { nida_card_url: url ?? '' } })}
+                  folder="fairdeal/nida"
+                />
+                <DocUpload
+                  label="Passport Copy"
+                  value={customer.passport_copy_url}
+                  onChange={url => updateCustomer.mutate({ id: id!, data: { passport_copy_url: url ?? '' } })}
+                  folder="fairdeal/passport"
+                />
+                {!customer.nida_card_url && !customer.passport_copy_url && (
+                  <div className="flex items-center gap-2 text-xs text-slate-400 pt-2">
+                    <FileText size={13} />
+                    <span>No documents uploaded yet</span>
+                  </div>
+                )}
+              </div>
             )}
           </div>
         </div>

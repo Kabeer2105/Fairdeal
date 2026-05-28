@@ -21,6 +21,9 @@ L.Icon.Default.mergeOptions({
 
 const DAR_CENTER: [number, number] = [-6.7924, 39.2083]
 
+// ── Update this to your actual office coordinates ──────────────────────────
+const OFFICE_LOCATION: [number, number] = [-6.8160, 39.2803] // Kariakoo — change me!
+
 const activeIcon = new L.Icon({
   iconUrl: markerIcon,
   iconRetinaUrl: markerIcon2x,
@@ -38,6 +41,16 @@ const inactiveIcon = new L.Icon({
   iconSize: [25, 41],
   iconAnchor: [12, 41],
   popupAnchor: [1, -34],
+  shadowSize: [41, 41],
+})
+
+const officeIcon = new L.Icon({
+  iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-red.png',
+  iconRetinaUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-red.png',
+  shadowUrl: markerShadow,
+  iconSize: [30, 49],
+  iconAnchor: [15, 49],
+  popupAnchor: [1, -40],
   shadowSize: [41, 41],
 })
 
@@ -79,6 +92,17 @@ const Map = () => {
               attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
               url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
             />
+            {/* Office marker */}
+            <Marker position={OFFICE_LOCATION} icon={officeIcon}>
+              <Popup>
+                <div className="text-sm">
+                  <p className="font-bold text-red-600">🏢 FairDeal RO Office</p>
+                  <p className="text-slate-500 text-xs mt-0.5">Dar es Salaam</p>
+                  <p className="text-xs text-slate-400 mt-1">Tap to call: +255 773 110 110</p>
+                </div>
+              </Popup>
+            </Marker>
+
             {mappable.map(customer => {
               const pos = areaCoords[customer.area]
               // Jitter slightly so overlapping markers are visible

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Plus, Search, Pencil, Trash2 } from 'lucide-react'
 import { useMachines, useAddMachine, useUpdateMachine, useDeleteMachine } from '@/hooks/useMachines'
-import { useCustomers } from '@/hooks/useCustomers'
+import { useAllInstallations } from '@/hooks/useInstallations'
 import { AppShell } from '@/components/layout/AppShell'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Modal } from '@/components/ui/Modal'
@@ -17,7 +17,7 @@ const STATUS_OPTIONS: MachineStatus[] = ['In Stock', 'Rented', 'Maintenance', 'R
 const Machines = () => {
   const navigate = useNavigate()
   const { data: machines = [], isLoading } = useMachines()
-  const { data: customers = [] } = useCustomers()
+  const { data: installations = [] } = useAllInstallations()
   const addMachine = useAddMachine()
   const updateMachine = useUpdateMachine()
   const deleteMachine = useDeleteMachine()
@@ -28,14 +28,15 @@ const Machines = () => {
   const [editing, setEditing] = useState<Machine | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
 
-  // Map FGS → customer for the Rented status display
-  const customerByFgs = useMemo(() => {
-    const m = new Map<string, string>()
-    for (const c of customers) {
-      if (c.ro_serial_number) m.set(c.ro_serial_number, c.name)
+  // Map FGS serial → installation (customer name + id) via customer_installations
+  const installByFgs = useMemo(() => {
+    const m = new Map<string, { name: string; customerId: string }>()
+    for (const i of installations) {
+      if (i.ro_serial_number)
+        m.set(i.ro_serial_number, { name: i.customer.name, customerId: i.customer.id })
     }
     return m
-  }, [customers])
+  }, [installations])
 
   const counts = useMemo(() => {
     const c: Record<MachineStatus | 'All', number> = {
@@ -116,21 +117,18 @@ const Machines = () => {
         ) : (
           <div className="space-y-2">
             {filtered.map(m => {
-              const customerName = customerByFgs.get(m.ro_serial_number)
+              const install = installByFgs.get(m.ro_serial_number)
               return (
                 <div key={m.id} className="bg-white rounded-xl p-3.5 border border-slate-100">
                   <div className="flex items-center gap-3">
                     <div className="flex-1 min-w-0">
                       <p className="font-semibold text-slate-900 text-sm">{m.ro_serial_number}</p>
-                      {customerName ? (
+                      {install ? (
                         <button
-                          onClick={() => {
-                            const c = customers.find(c => c.ro_serial_number === m.ro_serial_number)
-                            if (c) navigate(`/customers/${c.id}`)
-                          }}
+                          onClick={() => navigate(`/customers/${install.customerId}`)}
                           className="text-xs text-teal-600 hover:text-teal-700 mt-0.5 truncate block max-w-full"
                         >
-                          {customerName} →
+                          {install.name} →
                         </button>
                       ) : (
                         m.notes && <p className="text-xs text-slate-400 mt-0.5 truncate">{m.notes}</p>

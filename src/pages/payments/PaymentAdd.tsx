@@ -4,6 +4,7 @@ import { useCustomers } from '@/hooks/useCustomers'
 import { useAddPayment } from '@/hooks/usePayments'
 import { AppShell } from '@/components/layout/AppShell'
 import { PageHeader } from '@/components/layout/PageHeader'
+import CustomerSearch from '@/components/shared/CustomerSearch'
 import { currentMonthYear } from '@/lib/formatters'
 import { PAYMENT_METHODS } from '@/lib/constants'
 import type { PaymentFormData } from '@/types'
@@ -14,7 +15,7 @@ const PaymentAdd = () => {
   const { data: customers = [] } = useCustomers()
   const addPayment = useAddPayment()
 
-  const { register, handleSubmit, watch, formState: { isSubmitting, errors } } = useForm<PaymentFormData>({
+  const { register, handleSubmit, watch, setValue, formState: { isSubmitting, errors } } = useForm<PaymentFormData>({
     defaultValues: {
       customer_id: searchParams.get('customer') ?? '',
       month_year: currentMonthYear(),
@@ -46,12 +47,12 @@ const PaymentAdd = () => {
 
           <div>
             <label className={labelClass}>Customer *</label>
-            <select {...register('customer_id', { required: true })} className={inputClass}>
-              <option value="">Select customer...</option>
-              {customers.map(c => (
-                <option key={c.id} value={c.id}>{c.name} ({c.area})</option>
-              ))}
-            </select>
+            <CustomerSearch
+              customers={customers}
+              value={selectedCustomerId}
+              onChange={id => setValue('customer_id', id, { shouldValidate: true })}
+            />
+            <input type="hidden" {...register('customer_id', { required: true })} />
           </div>
 
           {selectedCustomer && (
@@ -110,7 +111,7 @@ const PaymentAdd = () => {
 
         <button
           type="submit"
-          disabled={isSubmitting}
+          disabled={isSubmitting || !selectedCustomerId}
           className="w-full bg-teal-600 hover:bg-teal-700 disabled:opacity-60 text-white font-semibold py-3 rounded-xl text-sm"
         >
           {isSubmitting ? 'Saving...' : 'Record Payment'}

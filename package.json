@@ -18,7 +18,8 @@
     "tailwindcss": "^3.4.19",
     "typescript": "^6.0.2",
     "vite": "^6.4.1",
-    "vite-plugin-pwa": "^0.21.2"
+    "vite-plugin-pwa": "^0.21.2",
+    "xlsx": "^0.18.5"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",

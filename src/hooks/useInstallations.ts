@@ -2,6 +2,22 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
 import type { CustomerInstallation } from '@/types'
 
+export const useAllInstallations = () =>
+  useQuery({
+    queryKey: ['installations', 'all'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('customer_installations')
+        .select('ro_serial_number, customer_id, customer:customers(id, name, deleted_at)')
+      if (error) throw error
+      return (data as any[]).filter(i => !i.customer?.deleted_at) as Array<{
+        ro_serial_number: string
+        customer_id: string
+        customer: { id: string; name: string }
+      }>
+    },
+  })
+
 export const useInstallations = (customerId: string) =>
   useQuery({
     queryKey: ['installations', customerId],

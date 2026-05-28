@@ -4,9 +4,9 @@ import { useForm } from 'react-hook-form'
 import { useCustomers } from '@/hooks/useCustomers'
 import { useTechnicians } from '@/hooks/useTechnicians'
 import { useAddService } from '@/hooks/useServices'
-import { useLocations } from '@/hooks/useLocations'
 import { AppShell } from '@/components/layout/AppShell'
 import { PageHeader } from '@/components/layout/PageHeader'
+import CustomerSearch from '@/components/shared/CustomerSearch'
 import { SERVICE_TYPES, FILTER_TASKS } from '@/lib/constants'
 import type { ServiceFormData } from '@/types'
 
@@ -15,14 +15,12 @@ const ServiceAdd = () => {
   const [searchParams] = useSearchParams()
   const { data: customers = [] } = useCustomers()
   const { data: technicians = [] } = useTechnicians()
-  const { data: locations = [] } = useLocations()
   const addService = useAddService()
 
   const [selectedTasks, setSelectedTasks] = useState<string[]>([])
-  const [locationFilter, setLocationFilter] = useState('')
   const [error, setError] = useState('')
 
-  const { register, handleSubmit, watch, formState: { isSubmitting } } = useForm<ServiceFormData>({
+  const { register, handleSubmit, watch, setValue, formState: { isSubmitting } } = useForm<ServiceFormData>({
     defaultValues: {
       customer_id: searchParams.get('customer') ?? '',
       scheduled_date: new Date().toISOString().split('T')[0],
@@ -32,11 +30,8 @@ const ServiceAdd = () => {
   })
 
   const serviceType = watch('service_type')
+  const selectedCustomerId = watch('customer_id')
   const showTasks = serviceType === 'Filter Replacement' || serviceType === 'Full RO Service'
-
-  const filteredCustomers = locationFilter
-    ? customers.filter(c => c.area === locationFilter)
-    : customers
 
   const toggleTask = (task: string) => {
     setSelectedTasks(prev =>
@@ -65,24 +60,15 @@ const ServiceAdd = () => {
       <form onSubmit={handleSubmit(onSubmit as any)} className="px-4 md:px-6 py-4 space-y-4 pb-8">
         <div className="bg-white rounded-2xl p-4 space-y-4">
 
-          {/* Filter by location */}
-          <div>
-            <label className={labelClass}>Filter by Location</label>
-            <select value={locationFilter} onChange={e => setLocationFilter(e.target.value)} className={inputClass}>
-              <option value="">All locations</option>
-              {locations.map(l => <option key={l.id} value={l.name}>{l.name}</option>)}
-            </select>
-          </div>
-
           {/* Customer */}
           <div>
-            <label className={labelClass}>Customer * <span className="text-slate-400 font-normal">({filteredCustomers.length} found)</span></label>
-            <select {...register('customer_id', { required: true })} className={inputClass}>
-              <option value="">Select customer...</option>
-              {filteredCustomers.map(c => (
-                <option key={c.id} value={c.id}>{c.name} ({c.area})</option>
-              ))}
-            </select>
+            <label className={labelClass}>Customer *</label>
+            <CustomerSearch
+              customers={customers}
+              value={selectedCustomerId}
+              onChange={id => setValue('customer_id', id, { shouldValidate: true })}
+            />
+            <input type="hidden" {...register('customer_id', { required: true })} />
           </div>
 
           {/* Service type */}

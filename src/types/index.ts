@@ -229,6 +229,8 @@ export interface CustomerFormData {
   driving_license_number?: string
   voter_id_number?: string
   tin_number?: string
+  nida_card_url?: string
+  passport_copy_url?: string
   installation_date?: string
   ro_model?: string
   ro_serial_number?: string

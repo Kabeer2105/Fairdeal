@@ -9,6 +9,7 @@ import { useAddCustomer, useUpdateCustomerLocation } from '@/hooks/useCustomers'
 import { useLocations } from '@/hooks/useLocations'
 import { useRoModels } from '@/hooks/useRoModels'
 import { LocationPickerModal } from '@/components/shared/LocationPickerModal'
+import DocUpload from '@/components/shared/DocUpload'
 
 const schema = z.object({
   name: z.string().min(1, 'Name is required'),
@@ -37,6 +38,8 @@ const CustomerAdd = () => {
   const { data: roModels = [] } = useRoModels()
 
   const [pinPicker, setPinPicker] = useState<{ id: string; area: string } | null>(null)
+  const [nidaCardUrl, setNidaCardUrl] = useState<string | undefined>()
+  const [passportCopyUrl, setPassportCopyUrl] = useState<string | undefined>()
 
   const { register, handleSubmit, formState: { errors, isSubmitting }, setValue, watch } = useForm({
     resolver: zodResolver(schema),
@@ -51,6 +54,8 @@ const CustomerAdd = () => {
       ...data,
       phone: fmt(data.phone) ?? '',
       whatsapp_number: fmt(data.whatsapp_number),
+      nida_card_url: nidaCardUrl,
+      passport_copy_url: passportCopyUrl,
     })
     // If automatic geocoding failed, prompt the admin to drop a pin manually.
     // It's skippable — they can do it later from the customer detail page.
@@ -170,6 +175,22 @@ const CustomerAdd = () => {
           <div>
             <label className={labelClass}>TIN Number</label>
             <input {...register('tin_number')} placeholder="Tax Identification Number" className={inputClass} />
+          </div>
+
+          <div className="pt-2 border-t border-slate-100 space-y-3">
+            <p className="text-xs text-slate-400">Document scans — optional, can be added later</p>
+            <DocUpload
+              label="NIDA Card (photo or scan)"
+              value={nidaCardUrl}
+              onChange={setNidaCardUrl}
+              folder="fairdeal/nida"
+            />
+            <DocUpload
+              label="Passport Copy"
+              value={passportCopyUrl}
+              onChange={setPassportCopyUrl}
+              folder="fairdeal/passport"
+            />
           </div>
         </div>
 
