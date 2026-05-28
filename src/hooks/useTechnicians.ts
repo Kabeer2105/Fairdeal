@@ -73,8 +73,11 @@ export const useDeleteTechnician = () => {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase.from('technicians').delete().eq('id', id)
-      if (error) throw error
+      const { data, error } = await supabase.functions.invoke('delete-technician', {
+        body: { technician_id: id },
+      })
+      if (error) throw new Error(error.message ?? 'Failed to delete technician')
+      if (data && (data as any).error) throw new Error((data as any).error)
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: [QUERY_KEY] }),
   })
