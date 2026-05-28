@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
-import { Plus, Wrench, CheckCircle2, Clock, MapPin, RefreshCw, BarChart2, ChevronLeft, ChevronRight, Search, X } from 'lucide-react'
-import { useCompleteService, useTodaySchedule, useServicesByMonth, useServicesByMonthForTech } from '@/hooks/useServices'
+import { Plus, Wrench, CheckCircle2, Clock, MapPin, RefreshCw, BarChart2, ChevronLeft, ChevronRight, Search, X, Trash2 } from 'lucide-react'
+import { useCompleteService, useDeleteService, useTodaySchedule, useServicesByMonth, useServicesByMonthForTech } from '@/hooks/useServices'
 import { useCurrentRound, useGenerateRound, useForceRegenerate, useCarryOver, useRoundStats } from '@/hooks/useServiceRounds'
 import { useAuth } from '@/context/AuthContext'
 import { useTechnicians } from '@/hooks/useTechnicians'
@@ -361,6 +361,7 @@ const AdminServiceView = () => {
   const [monthYear, setMonthYear] = useState(currentMonthYear())
   const [locationFilter, setLocationFilter] = useState('All')
   const [confirmId, setConfirmId] = useState<string | null>(null)
+  const [deleteId, setDeleteId] = useState<string | null>(null)
   const [generating, setGenerating] = useState(false)
 
   const { data: services = [], isLoading } = useServicesByMonth(monthYear)
@@ -372,6 +373,7 @@ const AdminServiceView = () => {
   const carryOver = useCarryOver()
   const { data: roundStats } = useRoundStats(currentRound?.id)
   const completeService = useCompleteService()
+  const deleteService = useDeleteService()
 
   // Auto-generate round if none exists for this quarter
   useEffect(() => {
@@ -489,6 +491,7 @@ const AdminServiceView = () => {
         services={filteredServices}
         isLoading={isLoading}
         onComplete={id => setConfirmId(id)}
+        onDelete={id => setDeleteId(id)}
       />
 
       <ConfirmDialog
@@ -502,6 +505,19 @@ const AdminServiceView = () => {
         }}
         onCancel={() => setConfirmId(null)}
       />
+
+      <ConfirmDialog
+        isOpen={!!deleteId}
+        title="Delete Service"
+        message="Permanently delete this scheduled service? This cannot be undone."
+        destructive
+        confirmLabel="Delete"
+        onConfirm={() => {
+          if (deleteId) deleteService.mutate(deleteId)
+          setDeleteId(null)
+        }}
+        onCancel={() => setDeleteId(null)}
+      />
     </div>
   )
 }
@@ -512,10 +528,12 @@ const AdminServiceCards = ({
   services,
   isLoading,
   onComplete,
+  onDelete,
 }: {
   services: Service[]
   isLoading: boolean
   onComplete: (id: string) => void
+  onDelete: (id: string) => void
 }) => {
   const [statusTab, setStatusTab] = useState<StatusTab>('pending')
   const [search, setSearch] = useState('')
@@ -565,9 +583,17 @@ const AdminServiceCards = ({
             <p className="text-xs text-slate-400 mt-0.5">Tech: {service.technician.name}</p>
           )}
         </div>
-        <Badge variant={service.status === 'Completed' ? 'completed' : 'pending'}>
-          {service.status}
-        </Badge>
+        <div className="flex items-center gap-1">
+          <Badge variant={service.status === 'Completed' ? 'completed' : 'pending'}>
+            {service.status}
+          </Badge>
+          <button
+            onClick={() => onDelete(service.id)}
+            className="p-1.5 rounded-lg text-slate-300 hover:bg-red-50 hover:text-red-400"
+          >
+            <Trash2 size={13} />
+          </button>
+        </div>
       </div>
       {service.status === 'Pending' && (
         <button
