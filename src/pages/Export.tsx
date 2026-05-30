@@ -62,12 +62,11 @@ const Export = () => {
       .sort((a, b) => serialSortKey(a._serial) - serialSortKey(b._serial))
 
     const rows = unpaid.map(p => ({
-      'FGS Serial':     p._serial,
-      'Customer Name':  p.customer?.name ?? '',
-      'Phone':          p.customer?.phone ?? '',
-      'Area':           p.customer?.area ?? '',
+      'FGS Serial':       p._serial,
+      'Customer Name':    p.customer?.name ?? '',
+      'Phone':            p.customer?.phone ?? '',
       'Amount Due (TSh)': p.amount,
-      'Month':          p.month_year,
+      'Month':            p.month_year,
     }))
 
     const wb = XLSX.utils.book_new()
@@ -87,7 +86,6 @@ const Export = () => {
       'FGS Serial':    p._serial,
       'Customer Name': p.customer?.name ?? '',
       'Phone':         p.customer?.phone ?? '',
-      'Area':          p.customer?.area ?? '',
       'Amount (TSh)':  p.amount,
       'Method':        p.payment_method,
       'Payment Date':  p.payment_date,
