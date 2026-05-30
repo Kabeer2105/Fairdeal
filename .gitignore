@@ -1,7 +1,17 @@
 node_modules
 dist
-.env.local
+
+# Environment files — never commit these
 .env
+.env.local
+.env.production
+.env.production.local
+.env.production.real
+.env.staging
 *.local
 
+# Vercel
 .vercel
+
+# Supabase CLI temp files
+supabase/.temp
