@@ -15,6 +15,7 @@
 ## Deployment
 
 **Vercel CLI only** — the GitHub repo is NOT connected to Vercel auto-deploy.
+Tokens are stored in Claude's memory (not here). Ask Claude to deploy.
 
 ```bash
 npx vercel deploy --prod --token <VERCEL_TOKEN>
