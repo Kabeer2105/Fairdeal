@@ -208,7 +208,7 @@ const CustomerDetail = () => {
         title={customer.name}
         backTo="/customers"
         right={
-          <Badge variant={customer.status === 'Active' ? 'active' : 'inactive'}>
+          <Badge variant={customer.status === 'Active' ? 'active' : customer.status === 'Complimentary' ? 'complimentary' : 'inactive'}>
             {customer.status}
           </Badge>
         }

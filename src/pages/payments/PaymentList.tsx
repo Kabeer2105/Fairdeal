@@ -27,7 +27,7 @@ const PaymentList = () => {
   const markPartial = useMarkPartial()
   const markUnpaid  = useMarkUnpaid()
 
-  const activeCustomers = allCustomers.filter(c => c.status === 'Active')
+  const activeCustomers = allCustomers.filter(c => c.status !== 'Complimentary')
   const paymentMap = new Map(payments.map(p => [p.customer_id, p]))
 
   const installedByMonth = (installDate?: string) =>

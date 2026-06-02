@@ -24,7 +24,7 @@ export type Area =
   | 'Buza'
   | 'Tandika'
 
-export type CustomerStatus = 'Active' | 'Inactive'
+export type CustomerStatus = 'Active' | 'Inactive' | 'Complimentary'
 export type PaymentMethod = 'Cash' | 'Mobile Money'
 export type PaymentStatus = 'Paid' | 'Unpaid' | 'Partial'
 export type ServiceType =

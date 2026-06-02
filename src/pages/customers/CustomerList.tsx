@@ -11,7 +11,7 @@ import { formatTSh } from '@/lib/formatters'
 
 interface Filters {
   locations: string[]
-  status: 'All' | 'Active' | 'Inactive'
+  status: 'All' | 'Active' | 'Inactive' | 'Complimentary'
   roModel: string
 }
 
@@ -185,7 +185,7 @@ const CustomerList = () => {
                   <p className="text-xs text-slate-400 mt-0.5">{customer.area}</p>
                 </div>
                 <div className="flex flex-col items-end gap-1.5 shrink-0">
-                  <Badge variant={customer.status === 'Active' ? 'active' : 'inactive'}>
+                  <Badge variant={customer.status === 'Active' ? 'active' : customer.status === 'Complimentary' ? 'complimentary' : 'inactive'}>
                     {customer.status}
                   </Badge>
                   {customer.monthly_rent ? (
@@ -217,7 +217,7 @@ const CustomerList = () => {
               <div>
                 <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Status</p>
                 <div className="flex gap-2">
-                  {(['All', 'Active', 'Inactive'] as const).map(s => (
+                  {(['All', 'Active', 'Inactive', 'Complimentary'] as const).map(s => (
                     <button
                       key={s}
                       onClick={() => setDraft(d => ({ ...d, status: s }))}

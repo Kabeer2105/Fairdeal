@@ -27,7 +27,7 @@ const schema = z.object({
   ro_model: z.string().optional(),
   ro_serial_number: z.string().optional(),
   monthly_rent: z.preprocess(v => (v === '' || v == null ? undefined : Number(v)), z.number().min(0).optional()),
-  status: z.enum(['Active', 'Inactive']),
+  status: z.enum(['Active', 'Inactive', 'Complimentary']),
 })
 
 const CustomerAdd = () => {
@@ -226,6 +226,7 @@ const CustomerAdd = () => {
             <select {...register('status')} className={inputClass}>
               <option value="Active">Active</option>
               <option value="Inactive">Inactive</option>
+              <option value="Complimentary">Complimentary</option>
             </select>
           </div>
         </div>

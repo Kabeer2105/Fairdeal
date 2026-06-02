@@ -1,11 +1,12 @@
 interface BadgeProps {
-  variant: 'active' | 'inactive' | 'paid' | 'unpaid' | 'partial' | 'pending' | 'completed' | 'open' | 'resolved'
+  variant: 'active' | 'inactive' | 'complimentary' | 'paid' | 'unpaid' | 'partial' | 'pending' | 'completed' | 'open' | 'resolved'
   children: React.ReactNode
 }
 
 const variantClasses: Record<BadgeProps['variant'], string> = {
-  active:    'bg-teal-100 text-teal-700',
-  inactive:  'bg-slate-100 text-slate-500',
+  active:        'bg-teal-100 text-teal-700',
+  inactive:      'bg-slate-100 text-slate-500',
+  complimentary: 'bg-violet-100 text-violet-700',
   paid:      'bg-teal-100 text-teal-700',
   unpaid:    'bg-red-100 text-red-600',
   partial:   'bg-amber-100 text-amber-700',
