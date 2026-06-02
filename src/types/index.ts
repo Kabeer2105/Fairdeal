@@ -97,6 +97,7 @@ export interface CustomerInstallation {
   ro_serial_number?: string
   monthly_rent: number
   installation_date?: string
+  end_date?: string
   status: 'Active' | 'Inactive'
   notes?: string
   created_at: string

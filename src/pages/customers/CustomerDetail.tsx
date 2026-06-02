@@ -17,7 +17,7 @@ import { useCustomerPayments } from '@/hooks/usePayments'
 import { useCustomerServices } from '@/hooks/useServices'
 import { useCustomerComplaints } from '@/hooks/useComplaints'
 import { useRoModels } from '@/hooks/useRoModels'
-import { useInstallations, useAddInstallation, useUpdateInstallation, useDeleteInstallation } from '@/hooks/useInstallations'
+import { useInstallations, useAddInstallation, useUpdateInstallation, useDeleteInstallation, useEndInstallation } from '@/hooks/useInstallations'
 import DocUpload from '@/components/shared/DocUpload'
 import type { CustomerFormData, CustomerInstallation } from '@/types'
 
@@ -39,6 +39,7 @@ const CustomerDetail = () => {
   const addInstallation = useAddInstallation()
   const updateInstallation = useUpdateInstallation()
   const deleteInstallation = useDeleteInstallation()
+  const endInstallation = useEndInstallation()
 
   const [activeTab, setActiveTab] = useState<Tab>('payments')
   const [editOpen, setEditOpen] = useState(false)
@@ -49,6 +50,7 @@ const CustomerDetail = () => {
   const [addMachineOpen, setAddMachineOpen] = useState(false)
   const [editMachine, setEditMachine] = useState<CustomerInstallation | null>(null)
   const [deleteMachineId, setDeleteMachineId] = useState<string | null>(null)
+  const [returnMachineInst, setReturnMachineInst] = useState<CustomerInstallation | null>(null)
   const [machineForm, setMachineForm] = useState({
     address: '', area: '', ro_model_id: '', ro_serial_number: '',
     monthly_rent: '', installation_date: '', status: 'Active' as 'Active' | 'Inactive', notes: '',
@@ -438,12 +440,9 @@ const CustomerDetail = () => {
               <div>
                 <div className="flex items-center justify-between mb-3">
                   <p className="text-xs text-slate-500">
-                    {installations.length === 0 ? 'No machines added yet' : `${installations.length} installation${installations.length !== 1 ? 's' : ''}`}
+                    {installations.length === 0 ? 'No machines added yet' : `${installations.filter(i => !i.end_date).length} active`}
                   </p>
-                  <button
-                    onClick={openAddMachine}
-                    className="flex items-center gap-1 text-xs font-medium text-teal-600 hover:text-teal-700"
-                  >
+                  <button onClick={openAddMachine} className="flex items-center gap-1 text-xs font-medium text-teal-600 hover:text-teal-700">
                     <Plus size={14} /> Add Machine
                   </button>
                 </div>
@@ -451,16 +450,14 @@ const CustomerDetail = () => {
                   <EmptyState icon={Cpu} title="No machines" description="Add each machine this customer has rented" />
                 ) : (
                   <div className="space-y-3">
-                    {installations.map(inst => (
+                    {/* Active installations */}
+                    {installations.filter(i => !i.end_date).map(inst => (
                       <div key={inst.id} className="border border-slate-100 rounded-xl p-3">
                         <div className="flex items-start justify-between gap-2">
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-2">
                               <span className="text-sm font-semibold text-slate-800">
-                                {inst.ro_model?.name ?? 'Unknown model'}
-                              </span>
-                              <span className={`text-xs px-2 py-0.5 rounded-full ${inst.status === 'Active' ? 'bg-teal-100 text-teal-700' : 'bg-slate-100 text-slate-500'}`}>
-                                {inst.status}
+                                {inst.ro_model?.name ?? inst.ro_serial_number ?? 'Machine'}
                               </span>
                             </div>
                             {inst.ro_serial_number && (
@@ -480,8 +477,15 @@ const CustomerDetail = () => {
                             <button onClick={() => openEditMachine(inst)} className="p-1.5 rounded-lg text-slate-400 hover:text-teal-600 hover:bg-teal-50">
                               <Pencil size={13} />
                             </button>
-                            <button onClick={() => setDeleteMachineId(inst.id)} className="p-1.5 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50">
+                            <button
+                              onClick={() => setReturnMachineInst(inst)}
+                              title="Return machine"
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-amber-600 hover:bg-amber-50"
+                            >
                               <X size={13} />
+                            </button>
+                            <button onClick={() => setDeleteMachineId(inst.id)} className="p-1.5 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50">
+                              <Trash2 size={13} />
                             </button>
                           </div>
                         </div>
@@ -490,6 +494,25 @@ const CustomerDetail = () => {
                         )}
                       </div>
                     ))}
+                    {/* Returned / historical installations */}
+                    {installations.filter(i => !!i.end_date).length > 0 && (
+                      <div className="mt-2">
+                        <p className="text-xs text-slate-400 font-medium mb-2">Previously returned</p>
+                        {installations.filter(i => !!i.end_date).map(inst => (
+                          <div key={inst.id} className="border border-slate-100 rounded-xl p-3 opacity-50 mb-2">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="flex-1 min-w-0">
+                                <p className="text-sm font-semibold text-slate-600">{inst.ro_serial_number ?? 'Machine'}</p>
+                                {inst.installation_date && (
+                                  <p className="text-xs text-slate-400">{formatDate(inst.installation_date)} → {formatDate(inst.end_date!)}</p>
+                                )}
+                              </div>
+                              <span className="text-xs bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full">Returned</span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                     {installations.length > 0 && (
                       <div className="flex items-center justify-between pt-2 border-t border-slate-100">
                         <p className="text-xs text-slate-500">Total active rent</p>
@@ -639,6 +662,20 @@ const CustomerDetail = () => {
           </button>
         </div>
       </Modal>
+
+      {/* Return Machine Confirm */}
+      <ConfirmDialog
+        isOpen={!!returnMachineInst}
+        title="Return Machine"
+        message={`Mark ${returnMachineInst?.ro_serial_number ?? 'this machine'} as returned? It will go back to In Stock and show as returned history on this profile.`}
+        confirmLabel="Return Machine"
+        onConfirm={() => {
+          if (returnMachineInst)
+            endInstallation.mutate({ id: returnMachineInst.id, customer_id: id!, ro_serial_number: returnMachineInst.ro_serial_number! })
+          setReturnMachineInst(null)
+        }}
+        onCancel={() => setReturnMachineInst(null)}
+      />
 
       {/* Delete Machine Confirm */}
       <ConfirmDialog
