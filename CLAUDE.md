@@ -204,7 +204,7 @@ Technician login: uses a synthetic email derived from their name via `nameToAuth
 ## Key Business Logic
 
 ### Machines & Installations
-- **`machines` table** — physical fleet inventory. One row per physical RO unit. Statuses: `In Stock`, `Rented`, `Maintenance`, `Retired`. Serial format: `FGS XXXX` or `TZ XXXX` (always uppercase, single space, 4-digit zero-padded).
+- **`machines` table** — physical fleet inventory. One row per physical RO unit. Statuses: `In Stock`, `Rented`, `Maintenance`, `Retired`. Serial format: `FGS XXXX` / `TZ XXXX` (uppercase, space, 4-digit zero-padded), or `<N>LTRS-XXX` for capacity-named machines e.g. `50LTRS-001`, `100LTRS-001` (uppercase, dash, 3-digit zero-padded).
 - **`customer_installations` table** — links customers to machines (many-to-many). One customer can have multiple machines at different locations. Each row has its own `ro_serial_number`, `installation_date`, address etc.
 - **`customers.ro_serial_number`** — legacy single-machine field, largely superseded by `customer_installations`. Do not rely on this for machine lookups — always use `customer_installations`.
 - `useAllInstallations()` fetches all installations joined with customer name/id, used for the Machines page FGS → customer lookup and Export FGS sorting.
@@ -263,7 +263,7 @@ type UserRole = 'admin' | 'technician'
 
 interface Machine {
   id: string
-  ro_serial_number: string   // canonical: "FGS 0001" or "TZ 0086"
+  ro_serial_number: string   // canonical: "FGS 0001", "TZ 0086", "50LTRS-001", "100LTRS-001"
   status: MachineStatus
   notes?: string
   created_at: string
@@ -455,7 +455,7 @@ Service role key and AzamPay secret are in `.env.production.real` (not committed
 - Dates: ISO strings `YYYY-MM-DD` in DB
 - Money: integers in TSh (no decimals)
 - Phones: full international format `+255XXXXXXXXX`
-- Serial numbers: `FGS XXXX` / `TZ XXXX` (uppercase, single space, 4-digit zero-padded)
+- Serial numbers: `FGS XXXX` / `TZ XXXX` (uppercase, space, 4-digit zero-padded) or `<N>LTRS-XXX` e.g. `50LTRS-001` / `100LTRS-001` (uppercase, dash, 3-digit zero-padded)
 
 ---
 

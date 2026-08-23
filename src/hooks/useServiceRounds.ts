@@ -201,7 +201,7 @@ export const useRoundStats = (batchId?: string) =>
     queryFn: async () => {
       const { data, error } = await supabase
         .from('services')
-        .select('status, scheduled_date, customer:customers(area)')
+        .select('status, scheduled_date')
         .eq('batch_id', batchId!)
       if (error) throw error
       const total = data.length

@@ -35,6 +35,8 @@ export type ServiceType =
   | 'Installation'
   | 'AMC Service'
 export type ServiceStatus = 'Pending' | 'Completed'
+export type ServiceCategory = 'troubleshooting' | 'installation' | 'candle_filter'
+export type TechnicianServiceType = 'complaints' | 'candle_filter' | 'both'
 export type ComplaintType =
   | 'Low Water Pressure'
   | 'Leakage'
@@ -60,8 +62,16 @@ export interface Customer {
   phone: string
   whatsapp_number?: string
   additional_phones?: string[]
+  // Computed from customer_installations in all queries
   area: string
   address?: string
+  monthly_rent?: number
+  installation_date?: string
+  ro_serial_number?: string
+  ro_model?: string
+  latitude?: number
+  longitude?: number
+  // Identity
   nida_number?: string
   passport_number?: string
   permit_number?: string
@@ -70,14 +80,7 @@ export interface Customer {
   tin_number?: string
   nida_card_url?: string
   passport_copy_url?: string
-  latitude?: number
-  longitude?: number
-  installation_date?: string
-  ro_model?: string
-  ro_serial_number?: string
-  monthly_rent?: number
   status: CustomerStatus
-  next_service_date?: string
   created_at: string
   deleted_at?: string
 }
@@ -99,10 +102,12 @@ export interface CustomerInstallation {
   installation_date?: string
   end_date?: string
   status: 'Active' | 'Inactive'
+  filter_interval_days?: 30 | 60 | 90
   notes?: string
   created_at: string
   // joined
   ro_model?: Pick<RoModel, 'id' | 'name'>
+  customer?: Pick<Customer, 'id' | 'name' | 'phone' | 'deleted_at'>
 }
 
 export type PaymentSource = 'manual' | 'azampay'
@@ -122,6 +127,8 @@ export interface Payment {
   machine_reference?: string        // FGS number used, e.g. "FGS-2401"
   azampay_transaction_id?: string
   payment_source?: PaymentSource
+  thanks_sent_at?: string
+  reminder_sent_at?: string
   // joined
   customer?: Pick<Customer, 'id' | 'name' | 'phone' | 'whatsapp_number' | 'monthly_rent' | 'deleted_at' | 'installation_date'>
 }
@@ -132,7 +139,15 @@ export interface Technician {
   name: string
   phone?: string
   email: string
+  primary_areas: string[]
+  service_types: string[]   // 'complaints' | 'candle_filter' | 'both' — stored as text[]
   created_at: string
+}
+
+export interface ServicePart {
+  inventory_id: string
+  name: string
+  quantity: number
 }
 
 export interface Service {
@@ -140,11 +155,22 @@ export interface Service {
   customer_id: string
   technician_id?: string
   service_type: ServiceType
+  service_category?: ServiceCategory
+  installation_id?: string
+  complaint_id?: string
   tasks: string[]
   scheduled_date: string
+  scheduled_time?: number        // hour 8–17
   completed_date?: string
   status: ServiceStatus
+  locked: boolean
+  started_at?: string
+  completed_at?: string
+  parts_used: ServicePart[]
   notes?: string
+  tds_before?: number
+  tds_after?: number
+  machine_photo_url?: string
   batch_id?: string
   stop_order?: number
   created_by?: string
@@ -152,6 +178,7 @@ export interface Service {
   // joined
   customer?: Pick<Customer, 'id' | 'name' | 'area' | 'phone' | 'address' | 'deleted_at'>
   technician?: Pick<Technician, 'id' | 'name'>
+  installation?: Pick<CustomerInstallation, 'id' | 'ro_serial_number' | 'address' | 'area' | 'filter_interval_days'>
 }
 
 export type MachineStatus = 'In Stock' | 'Rented' | 'Maintenance' | 'Retired'
@@ -180,11 +207,12 @@ export interface Complaint {
   type: ComplaintType
   description?: string
   status: ComplaintStatus
+  priority: boolean
   resolved_at?: string
   created_by?: string
   created_at: string
   // joined
-  customer?: Pick<Customer, 'id' | 'name' | 'area'>
+  customer?: Pick<Customer, 'id' | 'name' | 'area' | 'phone' | 'address'>
   technician?: Pick<Technician, 'id' | 'name'>
 }
 
@@ -222,8 +250,6 @@ export interface CustomerFormData {
   name: string
   phone: string
   whatsapp_number?: string
-  area: string
-  address?: string
   nida_number?: string
   passport_number?: string
   permit_number?: string
@@ -232,10 +258,6 @@ export interface CustomerFormData {
   tin_number?: string
   nida_card_url?: string
   passport_copy_url?: string
-  installation_date?: string
-  ro_model?: string
-  ro_serial_number?: string
-  monthly_rent?: number
   status: CustomerStatus
 }
 

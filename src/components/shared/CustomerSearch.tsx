@@ -8,9 +8,11 @@ interface Props {
   onChange: (id: string) => void
   placeholder?: string
   className?: string
+  /** Optional serial-by-customer map for serial-number search */
+  serialsByCustomer?: Record<string, string[]>
 }
 
-const CustomerSearch = ({ customers, value, onChange, placeholder = 'Search by name or area...', className = '' }: Props) => {
+const CustomerSearch = ({ customers, value, onChange, placeholder = 'Search by name, area or serial...', className = '', serialsByCustomer }: Props) => {
   const selected = customers.find(c => c.id === value)
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
@@ -19,10 +21,16 @@ const CustomerSearch = ({ customers, value, onChange, placeholder = 'Search by n
   const filtered = query.trim().length === 0
     ? customers.slice(0, 8)
     : customers
-        .filter(c =>
-          c.name.toLowerCase().includes(query.toLowerCase()) ||
-          c.area.toLowerCase().includes(query.toLowerCase())
-        )
+        .filter(c => {
+          const q = query.toLowerCase()
+          if (c.name.toLowerCase().includes(q)) return true
+          if (c.area?.toLowerCase().includes(q)) return true
+          if (serialsByCustomer) {
+            const serials = serialsByCustomer[c.id] ?? []
+            if (serials.some(s => s.toLowerCase().includes(q))) return true
+          }
+          return false
+        })
         .slice(0, 10)
 
   useEffect(() => {
@@ -81,18 +89,25 @@ const CustomerSearch = ({ customers, value, onChange, placeholder = 'Search by n
             {filtered.length === 0 ? (
               <p className="px-4 py-3 text-sm text-slate-400 text-center">No customers found</p>
             ) : (
-              filtered.map(c => (
-                <button
-                  key={c.id}
-                  type="button"
-                  onMouseDown={e => e.preventDefault()}
-                  onClick={() => handleSelect(c)}
-                  className="w-full px-4 py-2.5 text-left hover:bg-teal-50 transition-colors border-b border-slate-50 last:border-0"
-                >
-                  <span className="font-medium text-slate-900 text-sm">{c.name}</span>
-                  <span className="text-slate-400 text-xs ml-2">{c.area}</span>
-                </button>
-              ))
+              filtered.map(c => {
+                const serials = serialsByCustomer?.[c.id]
+                const matchedSerial = query.trim() && serials?.find(s => s.toLowerCase().includes(query.toLowerCase()))
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onMouseDown={e => e.preventDefault()}
+                    onClick={() => handleSelect(c)}
+                    className="w-full px-4 py-2.5 text-left hover:bg-teal-50 transition-colors border-b border-slate-50 last:border-0"
+                  >
+                    <span className="font-medium text-slate-900 text-sm">{c.name}</span>
+                    <span className="text-slate-400 text-xs ml-2">{c.area}</span>
+                    {matchedSerial && (
+                      <span className="text-xs text-teal-600 ml-2">{matchedSerial}</span>
+                    )}
+                  </button>
+                )
+              })
             )}
           </div>
           {query.trim().length === 0 && customers.length > 8 && (

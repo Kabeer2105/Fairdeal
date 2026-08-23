@@ -230,12 +230,13 @@ const AdminHome = () => {
   const { profile, signOut } = useAuth()
   const { canInstall, install } = usePWAInstall()
 
-  const { data: customers = [] } = useCustomers()
-  const { data: services = [] } = useServices()
-  const { data: complaints = [] } = useComplaints()
+  const { data: customers = [], isLoading: loadingCustomers } = useCustomers()
+  const { data: services = [], isLoading: loadingServices } = useServices()
+  const { data: complaints = [], isLoading: loadingComplaints } = useComplaints()
   const { data: inventory = [] } = useInventory()
-  const { data: payments = [] } = useMonthlyPayments(currentMonthYear())
-  const { data: yearRevenue = 0 } = useYearlyRevenue(new Date().getFullYear())
+  const { data: payments = [], isLoading: loadingPayments } = useMonthlyPayments(currentMonthYear())
+  const { data: yearRevenue = 0, isLoading: loadingYear } = useYearlyRevenue(new Date().getFullYear())
+  const isLoading = loadingCustomers || loadingServices || loadingComplaints || loadingPayments || loadingYear
 
   const activeCustomers  = customers.filter(c => c.status === 'Active')
   const servicesDueSoon  = services.filter(s => s.status === 'Pending' && s.scheduled_date >= today && s.scheduled_date <= weekEnd)
@@ -338,16 +339,24 @@ const AdminHome = () => {
 
         {/* Stat cards */}
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
-          {stats.map(({ label, value, route }) => (
-            <button
-              key={label}
-              onClick={() => navigate(route)}
-              className="bg-white rounded-2xl p-4 border border-slate-100 text-left hover:border-teal-200 transition-colors"
-            >
-              <p className="text-xs text-slate-500 mb-1">{label}</p>
-              <p className="text-2xl font-bold text-slate-800">{value}</p>
-            </button>
-          ))}
+          {isLoading
+            ? Array.from({ length: 7 }).map((_, i) => (
+                <div key={i} className="bg-white rounded-2xl p-4 border border-slate-100 animate-pulse">
+                  <div className="h-3 w-24 bg-slate-100 rounded mb-3" />
+                  <div className="h-7 w-16 bg-slate-100 rounded" />
+                </div>
+              ))
+            : stats.map(({ label, value, route }) => (
+                <button
+                  key={label}
+                  onClick={() => navigate(route)}
+                  className="bg-white rounded-2xl p-4 border border-slate-100 text-left hover:border-teal-200 transition-colors"
+                >
+                  <p className="text-xs text-slate-500 mb-1">{label}</p>
+                  <p className="text-2xl font-bold text-slate-800">{value}</p>
+                </button>
+              ))
+          }
         </div>
 
         {/* Quick Actions */}

@@ -42,10 +42,20 @@ export const useAddTechnician = () => {
 export const useUpdateTechnician = () => {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async ({ id, name }: { id: string; name: string }) => {
+    mutationFn: async ({
+      id,
+      name,
+      primary_areas,
+      service_types,
+    }: {
+      id: string
+      name: string
+      primary_areas?: string[]
+      service_types?: string[]
+    }) => {
       const { error } = await supabase
         .from('technicians')
-        .update({ name })
+        .update({ name, ...(primary_areas !== undefined && { primary_areas }), ...(service_types !== undefined && { service_types }) })
         .eq('id', id)
       if (error) throw error
     },

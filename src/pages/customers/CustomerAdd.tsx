@@ -5,34 +5,41 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { AppShell } from '@/components/layout/AppShell'
 import { PageHeader } from '@/components/layout/PageHeader'
-import { useAddCustomer, useUpdateCustomerLocation } from '@/hooks/useCustomers'
+import { useAddCustomer, useUpdateCustomerLocation, geocodeAddress } from '@/hooks/useCustomers'
+import { useAddInstallation } from '@/hooks/useInstallations'
 import { useLocations } from '@/hooks/useLocations'
 import { useRoModels } from '@/hooks/useRoModels'
 import { LocationPickerModal } from '@/components/shared/LocationPickerModal'
 import DocUpload from '@/components/shared/DocUpload'
+import { validateSerial, normaliseSerial } from '@/lib/formatters'
 
 const schema = z.object({
   name: z.string().min(1, 'Name is required'),
   phone: z.string().min(10, 'Enter a valid phone number'),
   whatsapp_number: z.string().optional(),
-  area: z.string().min(1, 'Area is required'),
-  address: z.string().optional(),
   nida_number: z.string().optional(),
   passport_number: z.string().optional(),
   permit_number: z.string().optional(),
   driving_license_number: z.string().optional(),
   voter_id_number: z.string().optional(),
   tin_number: z.string().optional(),
-  installation_date: z.string().optional(),
-  ro_model: z.string().optional(),
-  ro_serial_number: z.string().optional(),
-  monthly_rent: z.preprocess(v => (v === '' || v == null ? undefined : Number(v)), z.number().min(0).optional()),
   status: z.enum(['Active', 'Inactive', 'Complimentary']),
+  // First machine fields — go to customer_installations, not customers
+  area: z.string().min(1, 'Area is required'),
+  address: z.string().optional(),
+  installation_date: z.string().optional(),
+  ro_model_id: z.string().optional(),
+  ro_serial_number: z.string().optional().refine(
+    v => !v || validateSerial(normaliseSerial(v)) === null,
+    { message: 'Format must be FGS or TZ followed by a space and 4 digits — e.g. FGS 0027' }
+  ),
+  monthly_rent: z.preprocess(v => (v === '' || v == null ? undefined : Number(v)), z.number().min(0).optional()),
 })
 
 const CustomerAdd = () => {
   const navigate = useNavigate()
   const addCustomer = useAddCustomer()
+  const addInstallation = useAddInstallation()
   const updateLocation = useUpdateCustomerLocation()
   const { data: locations = [] } = useLocations()
   const { data: roModels = [] } = useRoModels()
@@ -50,17 +57,47 @@ const CustomerAdd = () => {
 
   const onSubmit = async (data: z.infer<typeof schema>) => {
     const fmt = (p?: string) => p ? (p.startsWith('+') ? p : `+255${p.replace(/^0/, '')}`) : undefined
-    const { customer, geocoded } = await addCustomer.mutateAsync({
-      ...data,
-      phone: fmt(data.phone) ?? '',
-      whatsapp_number: fmt(data.whatsapp_number),
+
+    // Separate machine fields from customer identity fields
+    const { area, address, installation_date, ro_model_id, ro_serial_number, monthly_rent, ...customerFields } = data
+
+    // Step 1: create customer (identity only — no location/machine data)
+    const customer = await addCustomer.mutateAsync({
+      ...customerFields,
+      phone: fmt(customerFields.phone) ?? '',
+      whatsapp_number: fmt(customerFields.whatsapp_number),
       nida_card_url: nidaCardUrl,
       passport_copy_url: passportCopyUrl,
     })
-    // If automatic geocoding failed, prompt the admin to drop a pin manually.
-    // It's skippable — they can do it later from the customer detail page.
-    if (!geocoded && data.address) {
-      setPinPicker({ id: customer.id, area: data.area })
+
+    // Step 2: create first installation (location + machine data)
+    let installationCreated = false
+    if (area || installation_date || (monthly_rent && monthly_rent > 0)) {
+      await addInstallation.mutateAsync({
+        customer_id: customer.id,
+        area: area || undefined,
+        address: address || undefined,
+        monthly_rent: monthly_rent ?? 0,
+        installation_date: installation_date || undefined,
+        ro_model_id: ro_model_id || undefined,
+        ro_serial_number: ro_serial_number ? normaliseSerial(ro_serial_number) : undefined,
+        status: 'Active',
+      })
+      installationCreated = true
+    }
+
+    // Step 3: geocode and pin if address is available
+    if (installationCreated && address && area) {
+      try {
+        const coords = await geocodeAddress(address, area)
+        if (coords) {
+          await updateLocation.mutateAsync({ id: customer.id, lat: coords.lat, lng: coords.lng })
+          navigate(`/customers/${customer.id}`)
+          return
+        }
+      } catch { /* swallow */ }
+      // Geocoding failed — let admin pin manually
+      setPinPicker({ id: customer.id, area })
     } else {
       navigate(`/customers/${customer.id}`)
     }
@@ -128,17 +165,12 @@ const CustomerAdd = () => {
           </div>
 
           <div>
-            <label className={labelClass}>Area *</label>
-            <select {...register('area')} className={inputClass}>
-              <option value="">Select area...</option>
-              {locations.map(l => <option key={l.id} value={l.name}>{l.name}</option>)}
+            <label className={labelClass}>Status</label>
+            <select {...register('status')} className={inputClass}>
+              <option value="Active">Active</option>
+              <option value="Inactive">Inactive</option>
+              <option value="Complimentary">Complimentary</option>
             </select>
-            {errors.area && <p className={errorClass}>{errors.area.message}</p>}
-          </div>
-
-          <div>
-            <label className={labelClass}>Address</label>
-            <input {...register('address')} placeholder="Street, building, landmark" className={inputClass} />
           </div>
         </div>
 
@@ -151,27 +183,22 @@ const CustomerAdd = () => {
             <label className={labelClass}>NIDA Number</label>
             <input {...register('nida_number')} placeholder="19900101-12345-12345-01" className={inputClass} />
           </div>
-
           <div>
             <label className={labelClass}>Passport Number</label>
             <input {...register('passport_number')} placeholder="AB1234567" className={inputClass} />
           </div>
-
           <div>
             <label className={labelClass}>Residence Permit</label>
             <input {...register('permit_number')} placeholder="Permit number" className={inputClass} />
           </div>
-
           <div>
             <label className={labelClass}>Driving License</label>
             <input {...register('driving_license_number')} placeholder="License number" className={inputClass} />
           </div>
-
           <div>
             <label className={labelClass}>Voter ID (Kadi ya Kura)</label>
             <input {...register('voter_id_number')} placeholder="Voter ID number" className={inputClass} />
           </div>
-
           <div>
             <label className={labelClass}>TIN Number</label>
             <input {...register('tin_number')} placeholder="Tax Identification Number" className={inputClass} />
@@ -179,24 +206,31 @@ const CustomerAdd = () => {
 
           <div className="pt-2 border-t border-slate-100 space-y-3">
             <p className="text-xs text-slate-400">Document scans — optional, can be added later</p>
-            <DocUpload
-              label="NIDA Card (photo or scan)"
-              value={nidaCardUrl}
-              onChange={setNidaCardUrl}
-              folder="fairdeal/nida"
-            />
-            <DocUpload
-              label="Passport Copy"
-              value={passportCopyUrl}
-              onChange={setPassportCopyUrl}
-              folder="fairdeal/passport"
-            />
+            <DocUpload label="NIDA Card" value={nidaCardUrl} onChange={setNidaCardUrl} folder="fairdeal/nida" />
+            <DocUpload label="Passport Copy" value={passportCopyUrl} onChange={setPassportCopyUrl} folder="fairdeal/passport" />
           </div>
         </div>
 
-        {/* RO Details */}
+        {/* First Machine */}
         <div className="bg-white rounded-2xl p-4 space-y-4">
-          <h2 className="text-sm font-semibold text-slate-700 uppercase tracking-wide">RO Details</h2>
+          <div>
+            <h2 className="text-sm font-semibold text-slate-700 uppercase tracking-wide">First Machine</h2>
+            <p className="text-xs text-slate-400 mt-1">Location and rent are per-machine. Add more machines later via the customer profile.</p>
+          </div>
+
+          <div>
+            <label className={labelClass}>Area *</label>
+            <select {...register('area')} className={inputClass}>
+              <option value="">Select area...</option>
+              {locations.map(l => <option key={l.id} value={l.name}>{l.name}</option>)}
+            </select>
+            {errors.area && <p className={errorClass}>{errors.area.message}</p>}
+          </div>
+
+          <div>
+            <label className={labelClass}>Address</label>
+            <input {...register('address')} placeholder="Street, building, landmark" className={inputClass} />
+          </div>
 
           <div>
             <label className={labelClass}>Installation Date</label>
@@ -204,30 +238,30 @@ const CustomerAdd = () => {
           </div>
 
           <div>
+            <label className={labelClass}>Monthly Rent (TSh)</label>
+            <input {...register('monthly_rent')} type="text" inputMode="numeric" placeholder="e.g. 15000" className={inputClass} />
+          </div>
+
+          <div>
             <label className={labelClass}>RO Model</label>
-            <select {...register('ro_model')} className={inputClass}>
+            <select {...register('ro_model_id')} className={inputClass}>
               <option value="">Select model...</option>
-              {roModels.map(m => <option key={m.id} value={m.name}>{m.name}</option>)}
+              {roModels.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
             </select>
           </div>
 
           <div>
             <label className={labelClass}>Serial Number</label>
-            <input {...register('ro_serial_number')} placeholder="e.g. KGP-2024-001234" className={inputClass} />
-          </div>
-
-          <div>
-            <label className={labelClass}>Monthly Rent (TSh)</label>
-            <input {...register('monthly_rent')} type="number" placeholder="e.g. 15000" className={inputClass} />
-          </div>
-
-          <div>
-            <label className={labelClass}>Status</label>
-            <select {...register('status')} className={inputClass}>
-              <option value="Active">Active</option>
-              <option value="Inactive">Inactive</option>
-              <option value="Complimentary">Complimentary</option>
-            </select>
+            <input
+              {...register('ro_serial_number')}
+              onBlur={e => setValue('ro_serial_number', normaliseSerial(e.target.value))}
+              placeholder="e.g. FGS 0027"
+              className={`${inputClass} ${errors.ro_serial_number ? 'border-red-300 bg-red-50' : ''}`}
+            />
+            {errors.ro_serial_number
+              ? <p className={errorClass}>{errors.ro_serial_number.message}</p>
+              : <p className="text-xs text-slate-400 mt-1">Format: FGS 0027 — uppercase, one space, 4 digits</p>
+            }
           </div>
         </div>
 
@@ -252,8 +286,8 @@ const CustomerAdd = () => {
         onSave={handlePinSave}
         onSkip={handlePinSkip}
         area={pinPicker?.area}
-        title="Pin the customer's location"
-        description="We couldn't find this address automatically. Tap the map to drop a pin so the technician routing knows where to go. You can also skip and set this later."
+        title="Pin the machine location"
+        description="We couldn't find this address automatically. Tap the map to drop a pin. You can skip and set this later from the customer profile."
       />
     </AppShell>
   )

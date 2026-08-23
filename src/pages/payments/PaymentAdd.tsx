@@ -28,10 +28,7 @@ const PaymentAdd = () => {
   const selectedCustomer = customers.find(c => c.id === selectedCustomerId)
 
   const onSubmit = async (data: PaymentFormData) => {
-    await addPayment.mutateAsync({
-      ...data,
-      amount: selectedCustomer?.monthly_rent ?? data.amount,
-    })
+    await addPayment.mutateAsync(data)
     navigate('/payments')
   }
 

@@ -1,18 +1,168 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Plus, Search, Pencil, Trash2 } from 'lucide-react'
-import { useMachines, useAddMachine, useUpdateMachine, useDeleteMachine } from '@/hooks/useMachines'
+import { Plus, Search, Pencil, Trash2, ChevronRight, ChevronDown, Droplets, Package } from 'lucide-react'
+import { useMachines, useAddMachine, useUpdateMachine, useDeleteMachine, useMachineServiceHistory, useMachineCustomerHistory } from '@/hooks/useMachines'
 import { useAllInstallations } from '@/hooks/useInstallations'
 import { AppShell } from '@/components/layout/AppShell'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Modal } from '@/components/ui/Modal'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { Badge } from '@/components/ui/Badge'
+import { validateSerial, normaliseSerial, formatDate } from '@/lib/formatters'
 import type { Machine, MachineStatus } from '@/types'
 
 type Filter = 'All' | MachineStatus
 
 const STATUS_OPTIONS: MachineStatus[] = ['In Stock', 'Rented', 'Maintenance', 'Retired']
+
+// ─── Serial input with auto-normalise on blur ─────────────────────────────────
+
+const SerialInput = ({
+  value,
+  onChange,
+  placeholder = 'e.g. FGS 0027',
+  className = '',
+}: {
+  value: string
+  onChange: (v: string) => void
+  placeholder?: string
+  className?: string
+}) => {
+  const err = validateSerial(value)
+  const handleBlur = () => { if (value) onChange(normaliseSerial(value)) }
+  return (
+    <div>
+      <input
+        value={value}
+        onChange={e => onChange(e.target.value)}
+        onBlur={handleBlur}
+        placeholder={placeholder}
+        className={`w-full px-3.5 py-2.5 rounded-xl border text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 ${
+          err && value ? 'border-red-300 bg-red-50' : 'border-slate-200'
+        } ${className}`}
+      />
+      {err && value && (
+        <p className="text-xs text-red-500 mt-1">{err}</p>
+      )}
+    </div>
+  )
+}
+
+// ─── Machine history panel ────────────────────────────────────────────────────
+
+const MachineHistory = ({ serialNumber }: { serialNumber: string }) => {
+  const navigate = useNavigate()
+  const { data: customers = [], isLoading: custLoading } = useMachineCustomerHistory(serialNumber)
+  const { data: services = [], isLoading: svcLoading } = useMachineServiceHistory(serialNumber)
+
+  const isLoading = custLoading || svcLoading
+
+  if (isLoading) {
+    return <div className="space-y-2 animate-pulse">{[1, 2, 3].map(i => <div key={i} className="h-14 bg-slate-100 rounded-lg" />)}</div>
+  }
+
+  if (!customers.length && !services.length) {
+    return <p className="text-xs text-slate-400 text-center py-4">No history for this machine yet.</p>
+  }
+
+  return (
+    <div className="space-y-3">
+
+      {/* ── Customer timeline ── */}
+      {customers.length > 0 && (
+        <div>
+          <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-2">Customer History</p>
+          <div className="space-y-2">
+            {[...customers].reverse().map((inst: any) => {
+              const isCurrent = !inst.end_date
+              return (
+                <button
+                  key={inst.id}
+                  onClick={() => inst.customer?.id && navigate(`/customers/${inst.customer.id}`)}
+                  disabled={!inst.customer?.id}
+                  className="w-full text-left rounded-lg border p-3 text-xs transition-colors hover:bg-white disabled:cursor-default"
+                  style={{ background: isCurrent ? '#f0fdf4' : '#fff', borderColor: isCurrent ? '#86efac' : '#e2e8f0' }}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-semibold text-slate-900 truncate">
+                      {inst.customer?.name ?? 'Unknown customer'}
+                    </p>
+                    {isCurrent ? (
+                      <span className="shrink-0 px-1.5 py-0.5 rounded-full bg-teal-100 text-teal-700 font-medium">Current</span>
+                    ) : (
+                      <span className="shrink-0 px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-500">Returned</span>
+                    )}
+                  </div>
+                  <p className="text-slate-500 mt-0.5">
+                    {inst.installation_date ? formatDate(inst.installation_date) : 'Unknown start'}
+                    {' → '}
+                    {isCurrent ? 'Ongoing' : (inst.end_date ? formatDate(inst.end_date) : '?')}
+                  </p>
+                  {inst.customer?.id && (
+                    <p className="text-teal-600 mt-0.5">Tap to open profile →</p>
+                  )}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* ── Service history ── */}
+      {services.length > 0 && (
+        <div>
+          <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-2">Services</p>
+          <div className="space-y-2">
+            {services.map((s: any) => (
+              <div key={s.id} className={`rounded-lg p-3 border text-xs ${s.status === 'Completed' ? 'bg-green-50 border-green-200' : 'bg-white border-slate-200'}`}>
+                <div className="flex items-center justify-between mb-1">
+                  <p className="font-semibold text-slate-800">{s.customer?.name ?? 'Unknown customer'}</p>
+                  <span className={`px-1.5 py-0.5 rounded-full ${s.status === 'Completed' ? 'bg-teal-100 text-teal-700' : 'bg-amber-100 text-amber-700'}`}>
+                    {s.status}
+                  </span>
+                </div>
+                <p className="text-slate-500">
+                  {s.service_type}
+                  {s.technician?.name && ` · ${s.technician.name}`}
+                </p>
+                <p className="text-slate-400 mt-0.5">
+                  {formatDate(s.scheduled_date)}
+                  {s.completed_date && ` → Done ${formatDate(s.completed_date)}`}
+                </p>
+                {s.status === 'Completed' && (s.tds_before != null || s.tds_after != null) && (
+                  <p className="text-teal-600 mt-0.5 flex items-center gap-1">
+                    <Droplets size={10} />
+                    TDS: {s.tds_before ?? '–'} → {s.tds_after ?? '–'} ppm
+                  </p>
+                )}
+                {s.status === 'Completed' && s.parts_used?.length > 0 && (
+                  <p className="text-slate-400 mt-0.5 flex items-center gap-1 truncate">
+                    <Package size={10} />
+                    {(s.parts_used as any[]).map((p: any) => `${p.name} ×${p.quantity}`).join(', ')}
+                  </p>
+                )}
+                {s.notes && (
+                  <p className="text-slate-400 mt-0.5 line-clamp-2">{s.notes}</p>
+                )}
+                {s.machine_photo_url && (
+                  <a href={s.machine_photo_url} target="_blank" rel="noopener noreferrer" className="block mt-1">
+                    <img src={s.machine_photo_url} alt="Machine" className="w-full max-h-24 object-cover rounded-lg" />
+                  </a>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {services.length === 0 && customers.length > 0 && (
+        <p className="text-xs text-slate-400 text-center py-2">No services recorded for this machine yet.</p>
+      )}
+    </div>
+  )
+}
+
+// ─── Page ─────────────────────────────────────────────────────────────────────
 
 const Machines = () => {
   const navigate = useNavigate()
@@ -27,6 +177,7 @@ const Machines = () => {
   const [addOpen, setAddOpen] = useState(false)
   const [editing, setEditing] = useState<Machine | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
+  const [expandedSerial, setExpandedSerial] = useState<string | null>(null)
 
   // Map FGS serial → installation (customer name + id) via customer_installations
   const installByFgs = useMemo(() => {
@@ -118,24 +269,31 @@ const Machines = () => {
           <div className="space-y-2">
             {filtered.map(m => {
               const install = installByFgs.get(m.ro_serial_number)
+              const expanded = expandedSerial === m.ro_serial_number
               return (
-                <div key={m.id} className="bg-white rounded-xl p-3.5 border border-slate-100">
-                  <div className="flex items-center gap-3">
+                <div key={m.id} className="bg-white rounded-xl border border-slate-100 overflow-hidden">
+                  <button
+                    onClick={() => setExpandedSerial(expanded ? null : m.ro_serial_number)}
+                    className="w-full p-3.5 flex items-center gap-3 text-left hover:bg-slate-50 active:bg-slate-100 transition-colors"
+                  >
                     <div className="flex-1 min-w-0">
                       <p className="font-semibold text-slate-900 text-sm">{m.ro_serial_number}</p>
                       {install ? (
-                        <button
-                          onClick={() => navigate(`/customers/${install.customerId}`)}
-                          className="text-xs text-teal-600 hover:text-teal-700 mt-0.5 truncate block max-w-full"
-                        >
-                          {install.name} →
-                        </button>
+                        <p className="text-xs text-teal-600 mt-0.5 truncate">{install.name}</p>
                       ) : (
                         m.notes && <p className="text-xs text-slate-400 mt-0.5 truncate">{m.notes}</p>
                       )}
                     </div>
                     <Badge variant={badgeVariant(m.status)}>{m.status}</Badge>
-                    <div className="flex gap-1">
+                    <div className="flex gap-1 items-center" onClick={e => e.stopPropagation()}>
+                      <button
+                        onClick={() => install && navigate(`/customers/${install.customerId}`)}
+                        disabled={!install}
+                        className="p-2 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-teal-600 disabled:opacity-0"
+                        title="Go to customer"
+                      >
+                        <ChevronRight size={14} className="text-teal-500" />
+                      </button>
                       <button
                         onClick={() => setEditing(m)}
                         className="p-2 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-teal-600"
@@ -149,7 +307,16 @@ const Machines = () => {
                         <Trash2 size={14} />
                       </button>
                     </div>
-                  </div>
+                    <ChevronDown size={16} className={`text-slate-300 shrink-0 transition-transform ${expanded ? 'rotate-180' : ''}`} />
+                  </button>
+
+                  {/* Service history panel */}
+                  {expanded && (
+                    <div className="border-t border-slate-100 px-3.5 py-3 bg-slate-50">
+                      <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Service History</p>
+                      <MachineHistory serialNumber={m.ro_serial_number} />
+                    </div>
+                  )}
                 </div>
               )
             })}
@@ -207,10 +374,13 @@ const AddMachineModal = ({ isOpen, onClose, onAdd }: {
 
   const handleSave = async () => {
     setError('')
-    if (!serial.trim()) { setError('Serial number required'); return }
+    const normed = normaliseSerial(serial)
+    const err = validateSerial(normed)
+    if (err) { setError(err); return }
+    if (!normed) { setError('Serial number required'); return }
     setBusy(true)
     try {
-      await onAdd(serial.trim(), status, notes.trim())
+      await onAdd(normed, status, notes.trim())
       setSerial(''); setStatus('In Stock'); setNotes('')
     } catch (e: any) {
       setError(e.message ?? 'Failed to add')
@@ -224,12 +394,8 @@ const AddMachineModal = ({ isOpen, onClose, onAdd }: {
       <div className="space-y-3">
         <div>
           <label className="block text-xs font-medium text-slate-500 mb-1">Serial Number *</label>
-          <input
-            value={serial}
-            onChange={e => setSerial(e.target.value)}
-            placeholder="e.g. FGS 0571"
-            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
-          />
+          <SerialInput value={serial} onChange={setSerial} />
+          <p className="text-xs text-slate-400 mt-1">Format: FGS 0027 — uppercase, one space, 4 digits</p>
         </div>
         <div>
           <label className="block text-xs font-medium text-slate-500 mb-1">Status</label>

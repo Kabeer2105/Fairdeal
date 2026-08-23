@@ -1,16 +1,19 @@
 import { useNavigate } from 'react-router-dom'
-import { Users, ShieldCheck, MessageSquare, Package, Map, Search, Trash2, Download, MapPin, Settings, ChevronRight, LogOut, Cpu, Sliders, Boxes } from 'lucide-react'
+import { Users, ShieldCheck, MessageSquare, Package, Map, Search, Trash2, Download, MapPin, Settings, ChevronRight, LogOut, Cpu, Sliders, Boxes, Droplets, MessageCircle, ShoppingBag } from 'lucide-react'
 import { AppShell } from '@/components/layout/AppShell'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { useAuth } from '@/context/AuthContext'
 
 const menuItems = [
+  { icon: ShoppingBag,  label: 'Sales',                route: '/sales'        },
   { icon: Users,        label: 'Technicians',          route: '/technicians'  },
   { icon: ShieldCheck,  label: 'Admins',               route: '/admins'       },
   { icon: MessageSquare,label: 'Complaints',            route: '/complaints'   },
   { icon: Package,      label: 'Filter Inventory',      route: '/inventory'    },
   { icon: Cpu,          label: 'RO Models',             route: '/ro-models'    },
   { icon: Boxes,        label: 'Machines',              route: '/machines'     },
+  { icon: Droplets,     label: 'Candle Filter Setup',   route: '/filter-setup' },
+  { icon: MessageCircle,label: 'Message Templates',     route: '/message-templates' },
   { icon: MapPin,       label: 'Manage Locations',      route: '/locations'    },
   { icon: Map,          label: 'Customer Map',          route: '/map'          },
   { icon: Search,       label: 'Search',                route: '/search'       },

@@ -55,3 +55,39 @@ export const currentMonthYear = (): string => {
   const now = new Date()
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
 }
+
+// ─── Serial number utilities ──────────────────────────────────────────────────
+
+// FGS/TZ: "FGS 0001" or "TZ 0086"  (space + 4 digits)
+// xLTRS:  "50LTRS-001" or "100LTRS-001"  (any number + LTRS- + 3 digits)
+const SERIAL_RE = /^(FGS|TZ) \d{4}$|^\d+LTRS-\d{3}$/
+
+/**
+ * Validate an RO serial number. Returns an error string if invalid, null if valid.
+ * An empty string is treated as "not provided" (valid — serial is optional).
+ */
+export function validateSerial(s: string): string | null {
+  if (!s.trim()) return null
+  if (SERIAL_RE.test(s.trim())) return null
+  return 'Format must be FGS 0027, TZ 0086, or 50LTRS-001 / 100LTRS-001'
+}
+
+/**
+ * Try to auto-correct common serial typos on blur:
+ *  "fgs27"      → "FGS 0027"
+ *  "FGS-27"     → "FGS 0027"
+ *  "50ltrs-1"   → "50LTRS-001"
+ *  "100ltrs1"   → "100LTRS-001"
+ * Returns the original string unchanged if it can't be normalised.
+ */
+export function normaliseSerial(s: string): string {
+  const upper = s.trim().toUpperCase()
+  if (!upper) return ''
+  // FGS / TZ  →  PREFIX DDDD
+  const m = upper.match(/^(FGS|TZ)[\s\-]?(\d{1,4})$/)
+  if (m) return `${m[1]} ${m[2].padStart(4, '0')}`
+  // xLTRS  →  <N>LTRS-DDD
+  const m2 = upper.match(/^(\d+)LTRS[\s\-]?(\d{1,3})$/)
+  if (m2) return `${m2[1]}LTRS-${m2[2].padStart(3, '0')}`
+  return upper
+}

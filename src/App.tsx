@@ -1,5 +1,7 @@
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClient } from '@tanstack/react-query'
+import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client'
+import { createSyncStoragePersister } from '@tanstack/query-sync-storage-persister'
 import { AuthProvider } from '@/context/AuthContext'
 import { ProtectedRoute } from '@/components/layout/ProtectedRoute'
 import Login from '@/pages/Login'
@@ -8,6 +10,7 @@ import CustomerList from '@/pages/customers/CustomerList'
 import CustomerAdd from '@/pages/customers/CustomerAdd'
 import CustomerDetail from '@/pages/customers/CustomerDetail'
 import More from '@/pages/More'
+import { DataPrefetcher } from '@/components/DataPrefetcher'
 import Trash from '@/pages/Trash'
 import Locations from '@/pages/Locations'
 import PaymentList from '@/pages/payments/PaymentList'
@@ -29,16 +32,29 @@ import SaleAdd from '@/pages/sales/SaleAdd'
 import RoModels from '@/pages/RoModels'
 import Settings from '@/pages/Settings'
 import Machines from '@/pages/Machines'
+import FilterSetup from '@/pages/FilterSetup'
+import MessageTemplates from '@/pages/MessageTemplates'
 
 const queryClient = new QueryClient({
   defaultOptions: {
-    queries: { staleTime: 1000 * 60 * 5, retry: 1 },
+    queries: {
+      staleTime: 1000 * 60 * 5,       // treat data as fresh for 5 min
+      gcTime: 1000 * 60 * 60 * 24,    // keep in localStorage for 24 hours
+      retry: 1,
+      refetchOnWindowFocus: false,     // don't refetch every time user switches apps
+    },
   },
 })
 
+const persister = createSyncStoragePersister({
+  storage: window.localStorage,
+  key: 'fairdeal-cache',
+})
+
 const App = () => (
-  <QueryClientProvider client={queryClient}>
+  <PersistQueryClientProvider client={queryClient} persistOptions={{ persister }}>
     <AuthProvider>
+      <DataPrefetcher />
       <BrowserRouter>
         <Routes>
           <Route path="/login" element={<Login />} />
@@ -68,10 +84,12 @@ const App = () => (
           <Route path="/sales" element={<ProtectedRoute requiredRole="admin"><SalesList /></ProtectedRoute>} />
           <Route path="/sales/add" element={<ProtectedRoute requiredRole="admin"><SaleAdd /></ProtectedRoute>} />
           <Route path="/ro-models" element={<ProtectedRoute requiredRole="admin"><RoModels /></ProtectedRoute>} />
+          <Route path="/filter-setup" element={<ProtectedRoute requiredRole="admin"><FilterSetup /></ProtectedRoute>} />
+          <Route path="/message-templates" element={<ProtectedRoute requiredRole="admin"><MessageTemplates /></ProtectedRoute>} />
         </Routes>
       </BrowserRouter>
     </AuthProvider>
-  </QueryClientProvider>
+  </PersistQueryClientProvider>
 )
 
 export default App

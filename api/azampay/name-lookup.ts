@@ -1,71 +1,60 @@
 import { createClient } from '@supabase/supabase-js'
+import type { VercelRequest, VercelResponse } from '@vercel/node'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-interface NameLookupRequest {
-  Data: {
-    BillIdentifier: string
-    Currency: string
-    Language: string
-    Country: string
-    TimeStamp: string
-    BillType: string
-    AdditionalProperties?: Record<string, unknown>
-  }
-  Hash: string
+interface NameLookupData {
+  BillIdentifier: string
+  Currency: string
+  Language: string
+  Country: string
+  TimeStamp: string
+  BillType: string
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
 async function validateHash(data: unknown, receivedHash: string, secret: string): Promise<boolean> {
   try {
-    const encoder = new TextEncoder()
-    // Step 1: SHA-256 of minified JSON
-    const sha256Buffer = await crypto.subtle.digest('SHA-256', encoder.encode(JSON.stringify(data)))
-    const sha256Hex = Array.from(new Uint8Array(sha256Buffer))
-      .map(b => b.toString(16).padStart(2, '0')).join('')
-    // Step 2: HMAC-SHA256 of the hex string using client secret
-    const key = await crypto.subtle.importKey(
-      'raw', encoder.encode(secret),
-      { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']
-    )
-    const hmacBuffer = await crypto.subtle.sign('HMAC', key, encoder.encode(sha256Hex))
-    const hmacHex = Array.from(new Uint8Array(hmacBuffer))
-      .map(b => b.toString(16).padStart(2, '0')).join('')
+    const { createHmac, createHash } = await import('crypto')
+    const sha256Digest = createHash('sha256').update(JSON.stringify(data), 'utf8').digest()
+    const hmacHex = createHmac('sha256', secret).update(sha256Digest).digest('hex')
     return hmacHex === receivedHash
   } catch {
     return false
   }
 }
 
-function json(data: unknown, status = 200) {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: { 'Content-Type': 'application/json' },
-  })
-}
-
 // ─── Handler ─────────────────────────────────────────────────────────────────
 
-export default async function handler(request: Request): Promise<Response> {
-  if (request.method !== 'POST') {
-    return json({ Status: 'fail', StatusCode: 405, Message: 'Method not allowed' }, 405)
+export default async function handler(req: VercelRequest, res: VercelResponse) {
+  if (req.method !== 'POST') {
+    return res.status(405).json({ Status: 'fail', StatusCode: 405, Message: 'Method not allowed' })
   }
 
-  const body = await request.json().catch(() => null) as NameLookupRequest | null
-  if (!body) return json({ Status: 'fail', StatusCode: 400, Message: 'Invalid JSON' }, 400)
+  // AzamPay wraps the payload: { Request: { Data: {...}, Hash: "..." }, Headers: null }
+  const wrapper = req.body as { Request?: { Data?: NameLookupData; Hash?: string } } | null
+  const body = wrapper?.Request ?? (wrapper as unknown as { Data?: NameLookupData; Hash?: string })
+  if (!body?.Data || !body?.Hash) {
+    return res.status(400).json({ Status: 'fail', StatusCode: 400, Message: 'Invalid request body' })
+  }
 
+  // Validate HMAC signature
   const secret = process.env.AZAMPAY_CLIENT_SECRET ?? ''
-
-  // Validate HMAC — skipped in sandbox when secret is not yet set
   if (secret && !(await validateHash(body.Data, body.Hash, secret))) {
-    return json({ Status: 'fail', StatusCode: 401, Message: 'Invalid signature' }, 401)
+    return res.status(401).json({ Status: 'fail', StatusCode: 401, Message: 'Invalid signature' })
   }
 
-  const fgsNumber = body.Data?.BillIdentifier?.trim()
-  if (!fgsNumber) {
-    return json({ Status: 'fail', StatusCode: 400, Message: 'BillIdentifier is required' }, 400)
+  const raw = body.Data.BillIdentifier?.trim() ?? ''
+  if (!raw) {
+    return res.status(400).json({ Status: 'fail', StatusCode: 400, Message: 'BillIdentifier is required' })
   }
+  // Normalize: "fgs0415", "FGS 415", "fgs 0415" → "FGS 0415"
+  const match = raw.toUpperCase().match(/^(FGS|TZ)\s*(\d+)$/)
+  if (!match) {
+    return res.status(404).json({ Status: 'fail', StatusCode: 404, Message: 'Reference number not found. Please check the machine number and try again.' })
+  }
+  const fgsNumber = `${match[1]} ${match[2].padStart(4, '0')}`
 
   const supabase = createClient(
     process.env.SUPABASE_URL!,
@@ -73,23 +62,22 @@ export default async function handler(request: Request): Promise<Response> {
     { auth: { persistSession: false } }
   )
 
-  // Find the active installation by FGS number
+  // Find the active installation (active = end_date IS NULL)
   const { data: installation } = await supabase
     .from('customer_installations')
     .select('id, customer_id, monthly_rent')
     .eq('ro_serial_number', fgsNumber)
-    .eq('status', 'Active')
+    .is('end_date', null)
     .maybeSingle()
 
   if (!installation) {
-    return json({
+    return res.status(404).json({
       Status: 'fail',
       StatusCode: 404,
       Message: 'Reference number not found. Please check the machine number and try again.',
-    }, 404)
+    })
   }
 
-  // Get the customer's name and status
   const { data: customer } = await supabase
     .from('customers')
     .select('name, status')
@@ -97,19 +85,19 @@ export default async function handler(request: Request): Promise<Response> {
     .maybeSingle()
 
   if (!customer || customer.status !== 'Active') {
-    return json({ Status: 'fail', StatusCode: 404, Message: 'Customer account is inactive.' }, 404)
+    return res.status(404).json({ Status: 'fail', StatusCode: 404, Message: 'Customer account is inactive.' })
   }
 
   // Total monthly rent across all active installations for this customer
-  const { data: allInstallations } = await supabase
+  const { data: allCustInstalls } = await supabase
     .from('customer_installations')
     .select('monthly_rent')
     .eq('customer_id', installation.customer_id)
-    .eq('status', 'Active')
+    .is('end_date', null)
 
-  const totalMonthlyRent = (allInstallations ?? []).reduce((sum, i) => sum + (i.monthly_rent ?? 0), 0)
+  const totalMonthlyRent = (allCustInstalls ?? []).reduce((sum, i) => sum + (i.monthly_rent ?? 0), 0)
 
-  // Oldest outstanding amount owed right now
+  // Oldest outstanding payment
   const { data: oldest } = await supabase
     .from('payments')
     .select('month_year, amount, status')
@@ -122,14 +110,12 @@ export default async function handler(request: Request): Promise<Response> {
   const alreadyPaid = oldest?.status === 'Partial' ? (oldest.amount ?? 0) : 0
   const billAmount = totalMonthlyRent - alreadyPaid
 
-  return json({
-    Status: 'success',
-    StatusCode: 200,
-    Message: 'Customer found',
+  return res.status(200).json({
     Name: customer.name,
     BillAmount: billAmount > 0 ? billAmount : totalMonthlyRent,
-    BillIdentifier: fgsNumber,
+    BillIdentifier: raw,
+    Status: 'Success',
+    Message: 'Name found for the provided BillIdentifier.',
+    StatusCode: 0,
   })
 }
-
-export const config = { runtime: 'edge' }

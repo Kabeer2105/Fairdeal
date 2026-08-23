@@ -10,15 +10,23 @@ export const useComplaints = () => {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('complaints')
-        .select('*, customer:customers(id, name, area), technician:technicians(id, name)')
+        .select('*, customer:customers(id, name, deleted_at, installs:customer_installations(area, status, end_date)), technician:technicians(id, name)')
         .order('created_at', { ascending: false })
       if (error) throw error
-      return data as Complaint[]
+      return (data as any[]).map(raw => {
+        if (!raw.customer) return raw as Complaint
+        const installs = raw.customer.installs ?? []
+        const active = installs.filter((i: any) => i.status === 'Active' && !i.end_date)
+        const primary = active[0] ?? installs[0]
+        const { installs: _, ...cf } = raw.customer
+        return { ...raw, customer: { ...cf, area: primary?.area ?? '' } } as Complaint
+      })
     },
   })
 }
 
 export const useCustomerComplaints = (customerId: string) => {
+  const qc = useQueryClient()
   return useQuery({
     queryKey: [QUERY_KEY, 'customer', customerId],
     queryFn: async () => {
@@ -31,6 +39,12 @@ export const useCustomerComplaints = (customerId: string) => {
       return data as Complaint[]
     },
     enabled: !!customerId,
+    initialData: () => {
+      const all = qc.getQueryData<Complaint[]>([QUERY_KEY])
+      return all?.filter(c => c.customer_id === customerId)
+    },
+    initialDataUpdatedAt: () =>
+      qc.getQueryState([QUERY_KEY])?.dataUpdatedAt,
   })
 }
 

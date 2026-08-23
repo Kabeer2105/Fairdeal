@@ -16,7 +16,7 @@ export const PageHeader = ({ title, subtitle, backTo, right }: Props) => {
       <div className="flex items-center gap-3 w-full">
         {backTo !== undefined && (
           <button
-            onClick={() => backTo ? navigate(backTo) : navigate(-1)}
+            onClick={() => navigate(-1)}
             className="p-1.5 -ml-1.5 rounded-lg text-slate-500 hover:bg-slate-100 transition-colors shrink-0"
             aria-label="Go back"
           >

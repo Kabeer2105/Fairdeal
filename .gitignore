@@ -15,3 +15,6 @@ dist
 
 # Supabase CLI temp files
 supabase/.temp
+
+# Local scripts — contain hardcoded credentials, never commit
+scripts/

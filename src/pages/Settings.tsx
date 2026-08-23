@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Settings as SettingsIcon, Save } from 'lucide-react'
+import { Settings as SettingsIcon, Save, Trash2 } from 'lucide-react'
+import { useQueryClient } from '@tanstack/react-query'
 import { AppShell } from '@/components/layout/AppShell'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { useSetting, useUpdateSetting } from '@/hooks/useSettings'
@@ -7,6 +8,7 @@ import { useSetting, useUpdateSetting } from '@/hooks/useSettings'
 const Settings = () => {
   const { data: stopsPerDay = 10, isLoading } = useSetting('stops_per_day')
   const update = useUpdateSetting()
+  const qc = useQueryClient()
 
   const [stops, setStops] = useState<number>(stopsPerDay)
   const [saved, setSaved] = useState(false)
@@ -70,6 +72,27 @@ const Settings = () => {
           >
             <Save size={14} />
             {update.isPending ? 'Saving...' : 'Save'}
+          </button>
+        </div>
+        {/* Cache */}
+        <div className="bg-white rounded-2xl p-4 space-y-3">
+          <div className="flex items-center gap-2 mb-1">
+            <Trash2 size={15} className="text-slate-500" />
+            <p className="text-sm font-semibold text-slate-800">App Cache</p>
+          </div>
+          <p className="text-xs text-slate-400">
+            Data is cached locally for instant loading. Clear if you see stale data.
+          </p>
+          <button
+            onClick={() => {
+              qc.clear()
+              localStorage.removeItem('fairdeal-cache')
+              window.location.reload()
+            }}
+            className="w-full flex items-center justify-center gap-2 border border-slate-200 text-slate-600 font-semibold py-2.5 rounded-xl text-sm hover:border-red-200 hover:text-red-600 hover:bg-red-50 transition-colors"
+          >
+            <Trash2 size={14} />
+            Clear Cache &amp; Reload
           </button>
         </div>
       </div>

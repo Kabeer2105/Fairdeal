@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { Plus, Search, Phone, Users, SlidersHorizontal, X, Check } from 'lucide-react'
 import { useCustomers } from '@/hooks/useCustomers'
 import { useLocations } from '@/hooks/useLocations'
+import { useAllInstallations } from '@/hooks/useInstallations'
 import { AppShell } from '@/components/layout/AppShell'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Badge } from '@/components/ui/Badge'
@@ -21,6 +22,15 @@ const CustomerList = () => {
   const navigate = useNavigate()
   const { data: customers = [], isLoading } = useCustomers()
   const { data: locations = [] } = useLocations()
+  const { data: allInstallations = [] } = useAllInstallations()
+
+  const serialsByCustomer: Record<string, string[]> = {}
+  for (const inst of allInstallations) {
+    if (!inst.ro_serial_number) continue
+    if (!serialsByCustomer[inst.customer_id]) serialsByCustomer[inst.customer_id] = []
+    if (!serialsByCustomer[inst.customer_id].includes(inst.ro_serial_number))
+      serialsByCustomer[inst.customer_id].push(inst.ro_serial_number)
+  }
 
   const [search, setSearch] = useState('')
   const [filters, setFilters] = useState<Filters>(defaultFilters)
@@ -33,9 +43,12 @@ const CustomerList = () => {
     (filters.roModel ? 1 : 0)
 
   const filtered = customers.filter(c => {
+    const q = search.toLowerCase()
+    const serials = serialsByCustomer[c.id] ?? []
     const matchSearch =
-      c.name.toLowerCase().includes(search.toLowerCase()) ||
-      c.phone.includes(search)
+      !q ||
+      c.name.toLowerCase().includes(q) ||
+      serials.some(s => s.toLowerCase().includes(q))
     const matchLocation =
       filters.locations.length === 0 || filters.locations.includes(c.area)
     const matchStatus =
@@ -86,7 +99,7 @@ const CustomerList = () => {
             <input
               value={search}
               onChange={e => setSearch(e.target.value)}
-              placeholder="Search by name or phone..."
+              placeholder="Search by name or serial..."
               className="w-full pl-9 pr-4 py-2.5 rounded-xl bg-white border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
             />
           </div>

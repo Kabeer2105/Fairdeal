@@ -1,12 +1,14 @@
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
+import { AlertTriangle } from 'lucide-react'
 import { useCustomers } from '@/hooks/useCustomers'
 import { useTechnicians } from '@/hooks/useTechnicians'
 import { useAddComplaint } from '@/hooks/useComplaints'
-import { useLocations } from '@/hooks/useLocations'
+import { useAllInstallations } from '@/hooks/useInstallations'
 import { AppShell } from '@/components/layout/AppShell'
 import { PageHeader } from '@/components/layout/PageHeader'
+import CustomerSearch from '@/components/shared/CustomerSearch'
 import { COMPLAINT_TYPES } from '@/lib/constants'
 import type { ComplaintFormData } from '@/types'
 
@@ -15,28 +17,31 @@ const ComplaintAdd = () => {
   const [searchParams] = useSearchParams()
   const { data: customers = [] } = useCustomers()
   const { data: technicians = [] } = useTechnicians()
-  const { data: locations = [] } = useLocations()
+  const { data: allInstallations = [] } = useAllInstallations()
   const addComplaint = useAddComplaint()
 
-  const [locationFilter, setLocationFilter] = useState('')
+  const [selectedCustomerId, setSelectedCustomerId] = useState(searchParams.get('customer') ?? '')
+  const [priority, setPriority] = useState(false)
   const [error, setError] = useState('')
 
-  const { register, handleSubmit, formState: { isSubmitting } } = useForm<ComplaintFormData>({
-    defaultValues: {
-      customer_id: searchParams.get('customer') ?? '',
-      type: 'Low Water Pressure',
-    },
-  })
+  // Build serial-by-customer map for search
+  const serialsByCustomer: Record<string, string[]> = {}
+  for (const inst of allInstallations) {
+    if (!inst.ro_serial_number) continue
+    if (!serialsByCustomer[inst.customer_id]) serialsByCustomer[inst.customer_id] = []
+    if (!serialsByCustomer[inst.customer_id].includes(inst.ro_serial_number))
+      serialsByCustomer[inst.customer_id].push(inst.ro_serial_number)
+  }
 
-  const filteredCustomers = locationFilter
-    ? customers.filter(c => c.area === locationFilter)
-    : customers
+  const { register, handleSubmit, formState: { isSubmitting } } = useForm<ComplaintFormData>({
+    defaultValues: { type: 'Low Water Pressure' },
+  })
 
   const onSubmit = async (data: ComplaintFormData) => {
     setError('')
-    if (!data.customer_id) { setError('Please select a customer'); return }
+    if (!selectedCustomerId) { setError('Please select a customer'); return }
     try {
-      await addComplaint.mutateAsync(data)
+      await addComplaint.mutateAsync({ ...data, customer_id: selectedCustomerId, priority } as any)
       navigate('/complaints')
     } catch {
       setError('Failed to add complaint. Please try again.')
@@ -53,24 +58,16 @@ const ComplaintAdd = () => {
       <form onSubmit={handleSubmit(onSubmit as any)} className="px-4 md:px-6 py-4 space-y-4 pb-8">
         <div className="bg-white rounded-2xl p-4 space-y-4">
 
-          {/* Filter by location */}
-          <div>
-            <label className={labelClass}>Filter by Location</label>
-            <select value={locationFilter} onChange={e => setLocationFilter(e.target.value)} className={inputClass}>
-              <option value="">All locations</option>
-              {locations.map(l => <option key={l.id} value={l.name}>{l.name}</option>)}
-            </select>
-          </div>
-
           {/* Customer */}
           <div>
-            <label className={labelClass}>Customer * <span className="text-slate-400 font-normal">({filteredCustomers.length} found)</span></label>
-            <select {...register('customer_id', { required: true })} className={inputClass}>
-              <option value="">Select customer...</option>
-              {filteredCustomers.map(c => (
-                <option key={c.id} value={c.id}>{c.name} ({c.area})</option>
-              ))}
-            </select>
+            <label className={labelClass}>Customer *</label>
+            <CustomerSearch
+              customers={customers}
+              value={selectedCustomerId}
+              onChange={setSelectedCustomerId}
+              placeholder="Search by name, area or serial..."
+              serialsByCustomer={serialsByCustomer}
+            />
           </div>
 
           {/* Complaint type */}
@@ -92,6 +89,22 @@ const ComplaintAdd = () => {
             />
           </div>
 
+          {/* Priority */}
+          <div>
+            <button
+              type="button"
+              onClick={() => setPriority(v => !v)}
+              className={`flex items-center gap-2 w-full px-3.5 py-2.5 rounded-xl border text-sm font-medium transition-colors ${
+                priority
+                  ? 'bg-red-50 border-red-300 text-red-700'
+                  : 'border-slate-200 text-slate-600 hover:border-slate-300'
+              }`}
+            >
+              <AlertTriangle size={16} className={priority ? 'text-red-500' : 'text-slate-400'} />
+              {priority ? 'Priority complaint' : 'Mark as priority'}
+            </button>
+          </div>
+
           {/* Technician */}
           <div>
             <label className={labelClass}>Assign Technician</label>
@@ -110,7 +123,7 @@ const ComplaintAdd = () => {
 
         <button
           type="submit"
-          disabled={isSubmitting}
+          disabled={isSubmitting || !selectedCustomerId}
           className="w-full bg-teal-600 hover:bg-teal-700 disabled:opacity-60 text-white font-semibold py-3 rounded-xl text-sm"
         >
           {isSubmitting ? 'Adding...' : 'Add Complaint'}

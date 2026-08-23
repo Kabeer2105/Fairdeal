@@ -6,9 +6,12 @@ import { useOnlineStatus } from '@/hooks/useOnlineStatus'
 
 interface Props {
   children: React.ReactNode
+  /** When true, main fills the remaining viewport height with overflow hidden — use for
+   *  pages that have their own internal scroll areas (e.g. block schedule grid). */
+  fullHeight?: boolean
 }
 
-export const AppShell = ({ children }: Props) => {
+export const AppShell = ({ children, fullHeight }: Props) => {
   const isOnline = useOnlineStatus()
 
   return (
@@ -25,7 +28,7 @@ export const AppShell = ({ children }: Props) => {
             You're offline — showing cached data
           </div>
         )}
-        <main className="flex-1 pb-20 md:pb-6 w-full">
+        <main className={`w-full ${fullHeight ? 'flex-1 min-h-0 overflow-hidden flex flex-col' : 'flex-1 pb-20 md:pb-6'}`}>
           {children}
         </main>
       </div>
